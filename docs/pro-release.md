@@ -66,3 +66,13 @@ git push origin "pro-v$version"
 发布失败时，先在 Actions 查找失败步骤。上传中断且 GitHub 留下未发布草稿时，维护者可在 Releases 删除该草稿，保留标签，再重跑原工作流。
 
 网站需要回滚时，部署上一版已验收的 ZIP、`SHA256SUMS` 和对应的 `pro-downloads.json`。已启用 Release 直链的网站可切回上一版的下载地址。首发没有可回退版本时，先停用该下载入口。需要从 GitHub 撤下资产时，由维护者处理对应 Release。保留原标签用于追溯，修正后更新 `kit.json` 的版本并推送新标签。
+
+## 网站怎样提供下载（2026-11-23）
+
+Claude Artifact 不托管 `.zip`。网站构建时（`sites/econ-study-hub/build.py`）会做三件事：
+
+1. 把 `--site-out` 产出的每个 ZIP 解开。
+2. 成员都是 `.md` / `.txt` / `.json`，逐个按 `manifest.json` 核对 SHA-256 后，作为网站文件发布。
+3. 学生点下载时，页面按原来的文件夹结构重新打包，文件名与 Release ZIP 相同。
+
+包内每个文件的字节，以及 `manifest.json`，都与 Release 完全一致；只是 ZIP 容器由浏览器生成。仓库公开后，学生可以直接从 GitHub Release 下载原 ZIP。
