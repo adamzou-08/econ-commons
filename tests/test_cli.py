@@ -10,7 +10,7 @@ class CliTest(TemporaryTestCase):
     def test_help_and_version(self):
         help_result = cli("--help")
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
-        for command in ("doctor", "init", "demo", "request", "check", "pack", "backup", "restore", "sync", "hook"):
+        for command in ("doctor", "init", "next", "confirm-scope", "demo", "request", "check", "pack", "backup", "restore", "sync", "hook"):
             self.assertIn(command, help_result.stdout)
 
         version_result = cli("--version")

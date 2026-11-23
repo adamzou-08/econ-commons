@@ -127,3 +127,18 @@ class RunningInTests(TemporaryTestCase):
         self.assertEqual(alone["ai_tools"], "fail")
         self.assertEqual(inside["ai_tools"], "pass")
 
+
+class DetectRunningInTests(TemporaryTestCase):
+    def test_markers(self):
+        from tutormax.doctor import detect_running_in
+        self.assertEqual(detect_running_in({"CLAUDE_CODE_ENTRYPOINT": "claude-desktop"}), "claude")
+        self.assertEqual(detect_running_in({"CLAUDECODE": "1"}), "claude")
+        self.assertEqual(detect_running_in({"CODEX_THREAD_ID": "abc"}), "codex")
+        self.assertIsNone(detect_running_in({}))
+
+    def test_inside_claude_desktop_counts_as_available(self):
+        with patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "claude-desktop"}), \
+             patch("tutormax.doctor.shutil.which", side_effect=lambda name: "/usr/bin/git" if name == "git" else None):
+            checks = {c["id"]: c["status"] for c in diagnose(ROOT, ROOT)["checks"]}
+        self.assertEqual(checks["ai_tools"], "pass")
+

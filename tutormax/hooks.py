@@ -6,7 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .doctor import diagnose, missing_reviews
+from .doctor import missing_reviews
+from .guide import TITLES, next_step
 from .sync import ROOT
 from .workspace import demand
 
@@ -59,25 +60,20 @@ def needs_privacy_check(command):
 
 
 def startup_summary(cwd, client=None):
-    ready = diagnose(ROOT, cwd, running_in=client)["ok"]
-    if ready:
-        lines = ["Max 已就绪。 / Max is ready."]
-    else:
-        lines = ["Max 需要检查环境，请运行 doctor。 / Run doctor to check Max's setup."]
-    local = ROOT / "local"
-    if local.is_dir() and not local.is_symlink():
-        for workspace in sorted(local.iterdir()):
-            if workspace.is_symlink() or not (workspace / "scope.json").is_file():
-                continue
-            name = workspace.relative_to(ROOT).as_posix()
-            missing = missing_reviews(workspace)
-            if missing:
-                lines.append(f"{name} 缺少 / missing {', '.join(missing)}")
-            else:
-                lines.append(f"{name} 两份报告齐全。 / Both report files are present.")
-    if len(lines) == 1:
-        lines.append("local/ 下暂无课程工作区。 / No course workspaces in local/.")
-    return "\n".join(lines)
+    guide = next_step(ROOT, cwd, running_in=client)
+    current = guide["current"]
+    if current["id"] == "start":
+        return '第一次使用：对我说「开始 Max」。 / First time? Say "Start Max".'
+    title, n = TITLES[current["id"]], current["n"]
+    summary = (f'对我说「继续」。上次停在：第 {n} 步 {title["zh"]}。 / '
+               f'Say "Continue". Last stop: step {n} {title["en"]}.')
+    if guide.get("workspaces"):
+        names = ", ".join(guide["workspaces"])
+        return f"{summary}\n请选择课程 / Choose a course · {names}"
+    name = guide["workspace"]
+    missing = missing_reviews(cwd / name)
+    details = " 缺少 / missing " + ", ".join(missing) if missing else ""
+    return f"{summary}\n{name}{details}"
 
 
 def block(message):

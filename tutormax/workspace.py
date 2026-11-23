@@ -68,6 +68,7 @@ def init(workspace, course, language, author, *, from_pack=None):
     scope = dict(schema=1, course=course, language=language, author_session=author,
                  confirmed=False, sources=sources, targets=[])
     contents["scope.json"] = json_bytes(scope)
+    contents["progress.json"] = json_bytes({"language": language, "tools": None, "notes": []})
     try:
         create_workspace(workspace, contents)
     except OSError as error:
@@ -131,10 +132,38 @@ def scope_inputs(workspace, raw_scope, scope):
     return sources, targets, primaries, basis, fingerprints
 
 
+def confirmation_inputs(scope, fingerprints):
+    # Hash the declarations separately from their file contents. Hashing the
+    # whole scope here would include the confirmation itself.
+    return {**{name: value for name, value in fingerprints.items() if name.startswith("inputs/")},
+            "sources": digest(json_bytes(scope.get("sources"))),
+            "targets": digest(json_bytes(scope.get("targets")))}
+
+
+def confirm_scope(workspace):
+    try:
+        raw, scope = read_scope(workspace)
+        _, targets, _, _, fingerprints = scope_inputs(workspace, raw, scope)
+        demand(targets, "至少写一个学习目标。 / Add at least one learning target.")
+        inputs = confirmation_inputs(scope, fingerprints)
+        if scope["confirmed"] and scope.get("confirmed_inputs") == inputs:
+            return
+        scope.update(confirmed=True, confirmed_inputs=inputs)
+        path = local_file(workspace, "scope.json")
+        demand(path.read_bytes() == raw, "范围刚刚被编辑，请重试。 / Scope was edited. Please try again.")
+        write_atomic(path, json_bytes(scope))
+    except (ValueError, OSError) as error:
+        raise ValueError(f"请核对目标、来源和引用位置。 / Check the targets, sources and locations. {error}") from error
+
+
 def lesson(workspace):
     raw_scope, scope = read_scope(workspace)
     demand(scope.get("confirmed") is True, "Confirm the scope with the learner first")
-    sources, targets, primaries, basis, fingerprints = scope_inputs(workspace, raw_scope, scope)
+    return lesson_documents(workspace, scope, scope_inputs(workspace, raw_scope, scope))
+
+
+def lesson_documents(workspace, scope, validated_inputs):
+    sources, targets, primaries, basis, fingerprints = validated_inputs
     contents, anchors = {}, {}
     for file in DOCUMENTS:
         data = local_file(workspace, file).read_bytes()
@@ -148,4 +177,4 @@ def lesson(workspace):
     if pedagogy.exists() or pedagogy.is_symlink():
         fingerprints["pedagogy.md"] = digest(local_file(workspace, "pedagogy.md").read_bytes())
     return dict(scope=scope, targets=targets, sources=sources, primary=primaries, basis=basis,
-                contents=contents, anchors=anchors, snapshot=digest(json_bytes(fingerprints)))
+                contents=contents, anchors=anchors, fingerprints=fingerprints, snapshot=digest(json_bytes(fingerprints)))

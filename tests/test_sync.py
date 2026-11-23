@@ -1,4 +1,5 @@
 import json
+import re
 
 from tests._support import TemporaryTestCase, cli, copy_max_sources, save
 from tutormax.sync import generated_files
@@ -23,6 +24,12 @@ class SyncTest(TemporaryTestCase):
         self.assertEqual(set(actual["hooks"]), {"SessionStart", "PreToolUse"})
         self.assertEqual(actual["hooks"]["PreToolUse"][0]["matcher"], "Bash")
         codex = json.loads((self.temp / ".codex/hooks.json").read_bytes())
+        for config in (actual, codex):
+            groups = config["hooks"]["SessionStart"]
+            for source in ("startup", "resume", "clear", "compact", "fork", "restartup", "cleared"):
+                with self.subTest(source=source):
+                    matches = [group for group in groups if re.search(group["matcher"], source)]
+                    self.assertEqual(len(matches), int(source in ("startup", "resume", "clear")))
         handler = codex["hooks"]["PreToolUse"][0]["hooks"][0]
         self.assertIn("run_hook.cmd", handler["commandWindows"])
         self.assertIn("run_hook.sh", handler["command"])

@@ -1,7 +1,7 @@
 {
   "SessionStart": {
     "hook": "session-start",
-    "matcher": "startup",
+    "matcher": "^(startup|resume|clear)$",
     "on_error": "allow",
     "timeout": 20
   },

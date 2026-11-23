@@ -30,6 +30,29 @@ class HooksTest(TemporaryTestCase):
         self.assertFalse(result.stderr)
         self.assertEqual(len(result.stdout.splitlines()), 1)
 
+    def test_first_time_and_continue_point_to_the_derived_step(self):
+        shutil.copyfile(ROOT / "pyproject.toml", self.temp / "pyproject.toml")
+        self.assertEqual(cli("sync", cwd=self.temp).returncode, 0)
+        payload = {"hook_event_name": "SessionStart", "cwd": str(self.temp)}
+        first = self.run_hook("session-start", json.dumps(payload))
+        self.assertEqual(first.returncode, 0)
+        self.assertIn("第一次使用", first.stdout)
+        self.assertIn('Say "Start Max".', first.stdout)
+        example(self.temp / "local")
+        for source in ("startup", "resume", "clear"):
+            for client in ("claude", "codex"):
+                with self.subTest(source=source, client=client):
+                    result = self.run_hook("session-start", json.dumps({**payload, "source": source}), "--client", client)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    message = (json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+                               if client == "codex" else result.stdout)
+                    self.assertIn("上次停在：第 4 步 确认范围", message)
+                    self.assertIn('Say "Continue". Last stop: step 4 Confirm scope.', message)
+        shutil.copytree(self.temp / "local/probability", self.temp / "local/second")
+        choose = self.run_hook("session-start", json.dumps(payload))
+        self.assertIn("上次停在：第 2 步 选择课程", choose.stdout)
+        self.assertIn("local/probability, local/second", choose.stdout)
+
     def test_startup_lists_missing_reports_and_can_wrap_codex_context(self):
         local = self.temp / "local"
         workspace = example(local)
