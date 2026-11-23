@@ -1,4 +1,5 @@
 """Diagnose a local Max checkout and, optionally, one course workspace."""
+import os
 import shutil
 import subprocess
 import sys
@@ -75,7 +76,20 @@ def has_repository_marker(root):
     return False
 
 
+def detect_running_in(env=None):
+    """Which AI tool is running this command, from markers the tools set in their shell environment."""
+    env = os.environ if env is None else env
+    if env.get("CLAUDECODE") or env.get("CLAUDE_CODE_ENTRYPOINT"):
+        return "claude"
+    if env.get("CODEX_THREAD_ID") or env.get("CODEX_SESSION_ID"):
+        return "codex"
+    return None
+
+
 def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
+    # Claude Code inside the desktop app (and Codex inside ChatGPT) is often not on PATH,
+    # but a command it runs is evidently running inside it.
+    running_in = running_in or detect_running_in()
     checks = []
 
     def add(check_id, ready, zh, en, required=True):

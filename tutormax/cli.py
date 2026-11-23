@@ -6,11 +6,13 @@ from pathlib import Path
 from . import __version__
 from .backup import backup_workspace, list_backups, restore_workspace
 from .doctor import doctor_command
+from .guide import next_command
 from .hooks import hook_command
 from .pack import pack
-from .review import ROLES, request_output, verify
+from .progress import guide_request_output
+from .review import ROLES, verify
 from .sync import ROOT, sync_command
-from .workspace import demo, init, lesson
+from .workspace import confirm_scope, demo, init, lesson
 
 
 def run_backup(args):
@@ -44,7 +46,7 @@ def main():
     parser = argparse.ArgumentParser(prog="tutormax", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True,
-                                metavar="{doctor,init,demo,request,check,pack,backup,restore,sync,hook}")
+                                metavar="{doctor,init,next,confirm-scope,demo,request,check,pack,backup,restore,sync,hook}")
     create = sub.add_parser("init")
     create.add_argument("workspace", type=Path)
     route = create.add_mutually_exclusive_group(required=True)
@@ -53,6 +55,12 @@ def main():
                        help="导入课程包 / Import a course pack (econ0005 or econ0010)")
     create.add_argument("--language", default="zh")
     create.add_argument("--author-session", required=True)
+    guide = sub.add_parser("next", help="查看接下来要做什么 / See the next step")
+    guide.add_argument("workspace", type=Path, nargs="?")
+    guide.add_argument("--json", action="store_true")
+    guide.add_argument("--lang", choices=("zh", "en"))
+    confirm = sub.add_parser("confirm-scope", help="保存已同意的学习范围 / Save the agreed scope")
+    confirm.add_argument("workspace", type=Path)
     for name in ("demo", "request", "check", "pack"):
         cmd = sub.add_parser(name)
         cmd.add_argument("workspace", type=Path)
@@ -87,6 +95,12 @@ def main():
             return sync_command(args.check)
         if args.action == "doctor":
             return doctor_command(ROOT, args.workspace, args.json, args.lang)
+        if args.action == "next":
+            return next_command(ROOT, args.workspace, args.json, args.lang)
+        if args.action == "confirm-scope":
+            confirm_scope(args.workspace)
+            print("学习范围已确认。 / Scope confirmed.")
+            return 0
         if args.action == "hook":
             return hook_command(args.event, args.client)
         if args.action == "init":
@@ -96,7 +110,7 @@ def main():
             demo(args.workspace)
             print(f"Copied the original example to {args.workspace}; both reviews are pending.")
         elif args.action == "request":
-            print(request_output(args.workspace, args.role, args.output_format), end="")
+            print(guide_request_output(args.workspace, args.role, args.output_format), end="")
         elif args.action == "check":
             bundle = lesson(args.workspace)
             verify(args.workspace, bundle)

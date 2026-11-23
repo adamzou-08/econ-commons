@@ -23,7 +23,7 @@
             "type": "command"
           }
         ],
-        "matcher": "startup"
+        "matcher": "^(startup|resume|clear)$"
       }
     ]
   }

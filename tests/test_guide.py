@@ -1,0 +1,321 @@
+import json
+import os
+import shlex
+import shutil
+import sys
+from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from tests._support import ROOT, TemporaryTestCase, cli, copy_max_sources, example, report_fixtures, save
+from tutormax.guide import next_step
+from tutormax.portable import digest, json_bytes
+from tutormax.review import ROLES
+from tutormax.workspace import DOCUMENTS, confirm_scope, init
+
+
+STEPS = ("environment", "route", "materials", "scope", "lesson_review", "teach", "export_backup")
+
+
+class GuideTest(TemporaryTestCase):
+    def setUp(self):
+        super().setUp()
+        copy_max_sources(self.temp)
+        shutil.copyfile(ROOT / "pyproject.toml", self.temp / "pyproject.toml")
+        self.assertEqual(cli("sync", cwd=self.temp).returncode, 0)
+        tool = self.temp / ("codex.exe" if os.name == "nt" else "codex")
+        tool.write_bytes(b"")
+        tool.chmod(0o755)
+        env = patch.dict(os.environ, {"PATH": str(self.temp) + os.pathsep + os.environ.get("PATH", "")})
+        env.start()
+        self.addCleanup(env.stop)
+        self.local = self.temp / "local"
+
+    def run_cli(self, *args):
+        result = cli(*args, cwd=self.temp)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def guide(self, *args):
+        return json.loads(self.run_cli("next", "--json", *args))
+
+    def assert_step(self, result, step, sub=None, stale=False, exported=False):
+        n = STEPS.index(step) + 1
+        status = "stale" if stale else "current"
+        self.assertEqual(result["current"], {"id": step, "n": n, "sub": sub, "status": status})
+        self.assertEqual(result["steps"], [
+            {"id": key, "n": i, "status": ("done" if i < n or (i == 7 and exported) else status if i == n else "todo")}
+            for i, key in enumerate(STEPS, 1)])
+
+    def fill_reviews(self, workspace):
+        # Complete reports from the public request formats, including the Codex prompt.
+        templates = {}
+        for role in ROLES:
+            text = self.run_cli("request", workspace, role, *(["--codex-prompt"] if role == "math-check" else []))
+            template = json.loads(text.rpartition("\n\n")[2])["report"]
+            self.assertEqual(digest(json_bytes(template["fingerprints"])), template["snapshot"])
+            templates[role] = template
+        report_fixtures(workspace, templates)
+
+    def test_json_contract_first_start(self):
+        result = self.guide()
+        required = {
+            "schema": 1, "workspace": None, "route": None, "pack": None,
+            "current": {"id": "start", "n": 0, "sub": None, "status": "current"},
+            "steps": [{"id": step, "n": i, "status": "done" if i == 1 else "todo"}
+                      for i, step in enumerate(STEPS, 1)],
+            "you_do": {"zh": "告诉我你想学哪门课。", "en": "Tell me which course you want to study."},
+            "ai_does": {"zh": "我会帮你选课程包，或建一门自己的课。",
+                        "en": "I’ll help you choose a pack or set up your own course."},
+            "missing": [{"zh": "还没有课程工作区。", "en": "You don’t have a course workspace yet."}],
+            "changed": [], "commands": [shlex.join([Path(sys.executable).as_posix(), "-m", "tutormax", "init", "--help"])],
+        }
+        self.assertEqual({key: result[key] for key in required}, required)
+        self.assertEqual(self.guide("local/unknown")["current"], result["current"])
+        self.assertFalse(self.local.exists())
+
+    def test_environment_first_and_hook_client_forwarded(self):
+        example(self.local)
+        with patch.dict(os.environ, {"PATH": ""}):
+            blocked = next_step(self.temp, self.temp)
+            ready = next_step(self.temp, self.temp, running_in="codex")
+        self.assert_step(blocked, "environment")
+        self.assertIn("Install Claude Code or Codex", blocked["missing"][0]["en"])
+        self.assert_step(ready, "scope", stale=True)
+        self.assertEqual(ready["changed"], [])
+
+    def test_course_selection_and_quoted_commands(self):
+        names = ["local/course B", "local/course's A"]
+        for name in names:
+            init(self.temp / name, "Elective", "en", "test-author")
+        (self.local / "not-a-course").mkdir()
+        result = self.guide()
+        self.assert_step(result, "route")
+        self.assertIsNone(result["workspace"])
+        self.assertIsNone(result["route"])
+        self.assertEqual(result["workspaces"], sorted(names))
+        for instruction, name in zip(result["commands"], sorted(names)):
+            args = shlex.split(instruction)
+            self.assertEqual(args[:3], [Path(sys.executable).as_posix(), "-m", "tutormax"])
+            selected = json.loads(self.run_cli(*args[3:]))
+            self.assert_step(selected, "materials")
+            self.assertEqual((selected["workspace"], selected["route"], selected["pack"]), (name, "own", None))
+            self.assertIn(name, self.run_cli("next", "--lang", "en"))
+
+    def test_pack_materials_confirmation_and_exact_scope_rollbacks(self):
+        ws = self.local / "course"
+        init(ws, None, "zh", "test-author", from_pack="econ0010")
+        result = self.guide()
+        self.assert_step(result, "materials")
+        manifest = json.loads((ws / "pack.json").read_bytes())
+        self.assertEqual((result["route"], result["workspace"]), ("pack:econ0010", "local/course"))
+        self.assertEqual(result["pack"], {"id": "econ0010", "version": manifest["version"],
+                                          "pending": [item["name"] for item in manifest["pending"]]})
+        path = ws / "scope.json"
+        scope = json.loads(path.read_bytes())
+        deck = ws / "inputs/week 7.md"
+        deck.write_bytes(b"Week 7 slides, page one\n")
+        self.assert_step(self.guide(), "materials")
+        scope["sources"].append({"id": "S", "kind": "slides", "file": deck.name})
+        save(path, scope)
+        self.assert_step(self.guide(), "scope")
+        before = path.read_bytes()
+        self.assertEqual(cli("confirm-scope", ws).returncode, 1)
+        self.assertEqual(path.read_bytes(), before)
+        goal = {"id": "T1", "label": "Read a matrix", "refs": [{"source": "S", "at": "1"}]}
+        scope["targets"] = [goal]
+        save(path, scope)
+        self.run_cli("confirm-scope", ws)
+        self.assert_step(self.guide(), "lesson_review", "write_lesson")
+        confirmed = path.read_bytes()
+        stored = json.loads(confirmed)["confirmed_inputs"]
+        for row in scope["sources"]:
+            name = "inputs/" + row["file"]
+            self.assertEqual(stored[name], digest((ws / name).read_bytes()))
+        self.assertEqual(stored["targets"], digest(json_bytes([goal])))
+        self.run_cli("confirm-scope", ws)
+        self.assertEqual(path.read_bytes(), confirmed)
+        (ws / "inputs/unregistered.md").write_bytes(b"private scratch")
+        self.assert_step(self.guide(), "lesson_review", "write_lesson")
+        for content in (b"week 8 instead", b"", None):
+            if content is None:
+                deck.unlink()
+            else:
+                deck.write_bytes(content)
+            result = self.guide()
+            self.assert_step(result, "scope", stale=True)
+            self.assertEqual(result["changed"], ["inputs/week 7.md"])
+        self.assertEqual(result["route"], "pack:econ0010")
+        deck.write_bytes(b"Revised week 7\n")
+        stale = self.guide()
+        required = {
+            "schema": 1, "workspace": "local/course", "route": "pack:econ0010", "pack": result["pack"],
+            "current": {"id": "scope", "n": 4, "sub": None, "status": "stale"},
+            "steps": [{"id": key, "n": i, "status": status} for i, (key, status) in enumerate(zip(
+                STEPS, ("done", "done", "done", "stale", "todo", "todo", "todo")), 1)],
+            "you_do": {"zh": "看看这次要学哪些内容，告诉我是否合适。",
+                       "en": "Check what this lesson will cover and tell me if it looks right."},
+            "ai_does": {"zh": "我会列出目标和出处，等你确认后保存。",
+                        "en": "I’ll list the goals and sources, then save them once you confirm."},
+            "missing": [{"zh": "你对这次学习范围的确认。", "en": "Your confirmation of this lesson’s scope."}],
+            "changed": ["inputs/week 7.md"],
+            "commands": [shlex.join([Path(sys.executable).as_posix(), "-m", "tutormax", "confirm-scope", "local/course"])],
+        }
+        self.assertEqual({key: stale[key] for key in required}, required)
+        deck.write_bytes(b"Week 7 slides, page one\n")
+        scope = json.loads(confirmed)
+        scope["sources"].pop()
+        save(path, scope)
+        result = self.guide()
+        self.assert_step(result, "materials")
+        self.assertEqual(result["changed"], ["inputs/week 7.md", "scope.json"])
+        for key in ("sources", "targets"):
+            scope = json.loads(confirmed)
+            scope[key][0]["label"] = "Manually revised"
+            save(path, scope)
+            state = self.guide()
+            self.assert_step(state, "scope", stale=True)
+            self.assertEqual(state["changed"], ["scope.json"])
+        scope = json.loads(confirmed)
+        scope["targets"][0]["refs"][0]["source"] = "unknown"
+        save(path, scope)
+        before = path.read_bytes()
+        self.assert_step(self.guide(), "scope", stale=True)
+        result = cli("confirm-scope", ws)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("known source", result.stderr)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_own_goals_progress_and_language_are_independent_of_gates(self):
+        ws = self.local / "goals"
+        init(ws, "Elective", "en", "test-author")
+        progress = ws / "progress.json"
+        self.assertEqual(json.loads(progress.read_bytes()), {"language": "en", "tools": None, "notes": []})
+        self.assert_step(self.guide(), "materials")
+        path = ws / "scope.json"
+        scope = json.loads(path.read_bytes())
+        scope["targets"] = [{"id": "T1", "label": "My goal", "refs": []}]
+        save(path, scope)
+        self.assert_step(self.guide(), "scope")
+        confirm_scope(ws)
+        self.assert_step(self.guide(), "lesson_review", "write_lesson")
+        for file, heading in zip(DOCUMENTS, ("U1", "Q1", "Q1")):
+            (ws / file).write_bytes(f"## {heading} One goal\n".encode())
+        waiting = self.guide()
+        self.assert_step(waiting, "lesson_review", "request_reviews")
+        self.assertEqual(len(waiting["commands"]), 2)
+        self.fill_reviews(ws)
+        self.assertIn("PASS learner-goals", self.run_cli("check", ws))
+        self.assert_step(self.guide(), "teach")
+        self.assertTrue(self.run_cli("next").startswith("Now ·"))
+        self.assertTrue(self.run_cli("next", "--lang", "zh").startswith("当前 ·"))
+        self.assertEqual(len(self.run_cli("next", "--lang", "en").splitlines()), 5)
+        self.assertEqual(self.guide("--lang", "en"), self.guide("--lang", "zh"))
+        for data in (b"{", b"[]", b"\xff", b"[" * 2000 + b"]" * 2000, b'{"current":"export_backup","language":[]}', None):
+            if data is None:
+                progress.unlink()
+            else:
+                progress.write_bytes(data)
+            self.assert_step(self.guide(), "teach")
+        save(progress, {"language": "zh", "tools": True, "notes": ["Try an animation"]})
+        self.assertIn("animation", self.guide()["ai_does"]["en"])
+
+    def test_archive_and_reports_are_rechecked_on_each_call(self):
+        ws = example(self.local)
+        self.assert_step(self.guide(), "scope", stale=True)
+        confirm_scope(ws)
+        self.fill_reviews(ws)
+        self.assert_step(self.guide(), "teach")
+        state = self.guide()
+        self.assertEqual([shlex.split(c)[3:] for c in state["commands"]],
+                         [["pack", "local/probability"], ["backup", "local/probability"]])
+        archive = Path(self.run_cli("pack", ws).strip())
+        self.assert_step(self.guide(), "teach", exported=True)
+        path = ws / "reviews/math-check.json"
+        report = json.loads(path.read_bytes())
+        report.update(verdict="blocked", unresolved=["Recheck Q1."])
+        save(path, report)
+        blocked = self.guide()
+        self.assert_step(blocked, "lesson_review", "fix_findings")
+        self.assertIn("Recheck Q1.", blocked["missing"][0]["en"])
+        path.unlink()
+        self.assert_step(self.guide(), "lesson_review", "request_reviews")
+        save(path, json.loads(self.run_cli("request", ws, "math-check"))["report"])
+        pending = self.guide()
+        self.assert_step(pending, "lesson_review", "request_reviews")
+        self.assertEqual(shlex.split(pending["commands"][0])[-1], "math-check")
+        self.fill_reviews(ws)
+        for name in (*DOCUMENTS, "pedagogy.md", "scope.json"):
+            artifact = ws / name
+            original = artifact.read_bytes()
+            artifact.write_bytes(original + b"\n")
+            state = self.guide()
+            self.assert_step(state, "lesson_review", "request_reviews", stale=True)
+            self.assertEqual(state["changed"], [name])
+            self.assertNotEqual(cli("check", ws).returncode, 0)
+            artifact.write_bytes(original)
+            self.assert_step(self.guide(), "teach", exported=True)
+        archive_data = archive.read_bytes()
+        archive.write_bytes(b"damaged archive")
+        self.assert_step(self.guide(), "teach")
+        archive.write_bytes(archive_data)
+        with ZipFile(archive) as zf:
+            entries = {name: zf.read(name) for name in zf.namelist()}
+        with ZipFile(archive, "w") as zf:
+            for name, data in entries.items():
+                zf.writestr(name, b"different lesson" if name == "TEACHER.md" else data)
+        self.assert_step(self.guide(), "teach")
+        archive.write_bytes(archive_data)
+        with (ws / "TEACHER.md").open("ab") as handle:
+            handle.write(b"Updated explanation\n")
+        self.fill_reviews(ws)
+        self.assert_step(self.guide(), "teach")
+        self.run_cli("pack", ws)
+        self.assert_step(self.guide(), "teach", exported=True)
+
+    def test_old_reports_pass_and_unknown_fingerprints_never_blame_a_file(self):
+        ws = example(self.local)
+        confirm_scope(ws)
+        report_fixtures(ws)
+        self.assert_step(self.guide(), "teach")
+        report_file = ws / "reviews/math-check.json"
+        report = json.loads(report_file.read_bytes())
+        report["fingerprints"] = {"invented.md": "wrong"}
+        save(report_file, report)
+        with (ws / "ANSWERS.md").open("ab") as handle:
+            handle.write(b"\n")
+        state = self.guide()
+        self.assert_step(state, "lesson_review", "request_reviews", stale=True)
+        self.assertEqual(state["changed"], [])
+
+    def test_old_export_can_identify_changes_for_reports_without_an_inventory(self):
+        ws = example(self.local)
+        confirm_scope(ws)
+        report_fixtures(ws)
+        self.run_cli("pack", ws)
+        for name in ("TEACHER.md", "PRACTICE.md"):
+            with (ws / name).open("ab") as handle:
+                handle.write(b"New explanation\n")
+        state = self.guide()
+        self.assert_step(state, "lesson_review", "request_reviews", stale=True)
+        self.assertEqual(state["changed"], ["PRACTICE.md", "TEACHER.md"])
+
+    def test_own_registered_note_and_invalid_primary_refs(self):
+        ws = self.local / "notes"
+        init(ws, "Elective", "en", "test-author")
+        (ws / "inputs/note.md").write_bytes(b"Meeting notes\n")
+        path = ws / "scope.json"
+        scope = json.loads(path.read_bytes())
+        scope["sources"] = [{"id": "N", "kind": "personal-note", "file": "note.md"}]
+        save(path, scope)
+        self.assert_step(self.guide(), "scope")
+        scope["sources"].append({"id": "S", "kind": "syllabus", "file": "syllabus.md"})
+        (ws / "inputs/syllabus.md").write_bytes(b"One aim\n")
+        scope["targets"] = [{"id": "T1", "label": "Read a matrix", "refs": [{"source": "N", "at": "1"}]}]
+        save(path, scope)
+        with self.assertRaisesRegex(ValueError, "syllabus/slide"):
+            confirm_scope(ws)
+        scope["targets"][0]["refs"] = [{"source": "S", "at": "1"}]
+        save(path, scope)
+        confirm_scope(ws)
+        self.assert_step(self.guide(), "lesson_review", "write_lesson")
