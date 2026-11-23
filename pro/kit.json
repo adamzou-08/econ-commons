@@ -394,20 +394,240 @@
       "course": "econ0005",
       "language": "both",
       "names": {
-        "en": "08_formulas.md",
-        "zh": "08_公式示例.md"
+        "en": "09_formula-sheet_ECON0005.md",
+        "zh": "09_公式表_ECON0005.md"
       },
       "purpose": {
-        "en": "Provide three sample formulas for the statistics course.",
-        "zh": "提供统计学课的三条公式示例。"
+        "en": "28 formulas, each with conditions, source pages and how it was checked (written in Chinese with English terms).",
+        "zh": "28 条公式，每条写明适用条件、出处页码和核验方式。"
       },
       "site": {
         "asset": "formulas.md",
-        "en": "3 sample formulas",
+        "en": "Formula sheet (28)",
         "kind": "formulas",
-        "zh": "3 条公式示例"
+        "zh": "公式表（28 条）"
       },
-      "source": "courses/econ0005-formulas.md",
+      "source": "courses/econ0005/formula-sheet.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/01_probability_events_and_counting.md",
+        "zh": "10_章节笔记/01_probability_events_and_counting.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S01 · Probability space、events、公理与counting",
+        "zh": "章节笔记：S01 · Probability space、events、公理与counting"
+      },
+      "site": {
+        "asset": "notes/01_probability_events_and_counting.md",
+        "en": "S01 · Probability space、events、公理与counting",
+        "kind": "chapter-note",
+        "zh": "S01 · Probability space、events、公理与counting"
+      },
+      "source": "courses/econ0005/notes/01_probability_events_and_counting.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/02_conditional_probability_bayes_independence.md",
+        "zh": "10_章节笔记/02_conditional_probability_bayes_independence.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S02 · Conditional probability、Bayes与independence",
+        "zh": "章节笔记：S02 · Conditional probability、Bayes与independence"
+      },
+      "site": {
+        "asset": "notes/02_conditional_probability_bayes_independence.md",
+        "en": "S02 · Conditional probability、Bayes与independence",
+        "kind": "chapter-note",
+        "zh": "S02 · Conditional probability、Bayes与independence"
+      },
+      "source": "courses/econ0005/notes/02_conditional_probability_bayes_independence.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/03_random_variables_distributions_and_joint_tables.md",
+        "zh": "10_章节笔记/03_random_variables_distributions_and_joint_tables.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S03 · Random variables、CDF/PMF/PDF、joint与conditional distributions",
+        "zh": "章节笔记：S03 · Random variables、CDF/PMF/PDF、joint与conditional distributions"
+      },
+      "site": {
+        "asset": "notes/03_random_variables_distributions_and_joint_tables.md",
+        "en": "S03 · Random variables、CDF/PMF/PDF、joint与conditional distributions",
+        "kind": "chapter-note",
+        "zh": "S03 · Random variables、CDF/PMF/PDF、joint与conditional distributions"
+      },
+      "source": "courses/econ0005/notes/03_random_variables_distributions_and_joint_tables.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/04_expectation_covariance_and_population_regression.md",
+        "zh": "10_章节笔记/04_expectation_covariance_and_population_regression.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S04 · Expectation、variance、covariance与best linear prediction",
+        "zh": "章节笔记：S04 · Expectation、variance、covariance与best linear prediction"
+      },
+      "site": {
+        "asset": "notes/04_expectation_covariance_and_population_regression.md",
+        "en": "S04 · Expectation、variance、covariance与best linear prediction",
+        "kind": "chapter-note",
+        "zh": "S04 · Expectation、variance、covariance与best linear prediction"
+      },
+      "source": "courses/econ0005/notes/04_expectation_covariance_and_population_regression.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/05_lln_clt_and_sampling_distributions.md",
+        "zh": "10_章节笔记/05_lln_clt_and_sampling_distributions.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S05 · LLN、CLT与sampling distributions",
+        "zh": "章节笔记：S05 · LLN、CLT与sampling distributions"
+      },
+      "site": {
+        "asset": "notes/05_lln_clt_and_sampling_distributions.md",
+        "en": "S05 · LLN、CLT与sampling distributions",
+        "kind": "chapter-note",
+        "zh": "S05 · LLN、CLT与sampling distributions"
+      },
+      "source": "courses/econ0005/notes/05_lln_clt_and_sampling_distributions.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/06_point_estimation_and_confidence_intervals.md",
+        "zh": "10_章节笔记/06_point_estimation_and_confidence_intervals.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S06 · Point estimation、pivots与confidence intervals",
+        "zh": "章节笔记：S06 · Point estimation、pivots与confidence intervals"
+      },
+      "site": {
+        "asset": "notes/06_point_estimation_and_confidence_intervals.md",
+        "en": "S06 · Point estimation、pivots与confidence intervals",
+        "kind": "chapter-note",
+        "zh": "S06 · Point estimation、pivots与confidence intervals"
+      },
+      "source": "courses/econ0005/notes/06_point_estimation_and_confidence_intervals.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/07_hypothesis_testing_and_decision_errors.md",
+        "zh": "10_章节笔记/07_hypothesis_testing_and_decision_errors.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S07 · Hypothesis testing、p-values、power与CI联系",
+        "zh": "章节笔记：S07 · Hypothesis testing、p-values、power与CI联系"
+      },
+      "site": {
+        "asset": "notes/07_hypothesis_testing_and_decision_errors.md",
+        "en": "S07 · Hypothesis testing、p-values、power与CI联系",
+        "kind": "chapter-note",
+        "zh": "S07 · Hypothesis testing、p-values、power与CI联系"
+      },
+      "source": "courses/econ0005/notes/07_hypothesis_testing_and_decision_errors.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/08_point_estimation_likelihood_and_boundaries.md",
+        "zh": "10_章节笔记/08_point_estimation_likelihood_and_boundaries.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S08 · Method of moments、likelihood、MLE与boundary solutions",
+        "zh": "章节笔记：S08 · Method of moments、likelihood、MLE与boundary solutions"
+      },
+      "site": {
+        "asset": "notes/08_point_estimation_likelihood_and_boundaries.md",
+        "en": "S08 · Method of moments、likelihood、MLE与boundary solutions",
+        "kind": "chapter-note",
+        "zh": "S08 · Method of moments、likelihood、MLE与boundary solutions"
+      },
+      "source": "courses/econ0005/notes/08_point_estimation_likelihood_and_boundaries.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/10_distribution_models_and_parameter_conventions.md",
+        "zh": "10_章节笔记/10_distribution_models_and_parameter_conventions.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S10 · Distribution选择：从生成机制到公式与参数",
+        "zh": "章节笔记：S10 · Distribution选择：从生成机制到公式与参数"
+      },
+      "site": {
+        "asset": "notes/10_distribution_models_and_parameter_conventions.md",
+        "en": "S10 · Distribution选择：从生成机制到公式与参数",
+        "kind": "chapter-note",
+        "zh": "S10 · Distribution选择：从生成机制到公式与参数"
+      },
+      "source": "courses/econ0005/notes/10_distribution_models_and_parameter_conventions.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/11_variable_transforms_support_and_branches.md",
+        "zh": "10_章节笔记/11_variable_transforms_support_and_branches.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S11 · Variable transforms：support、inverse branches 与 atoms",
+        "zh": "章节笔记：S11 · Variable transforms：support、inverse branches 与 atoms"
+      },
+      "site": {
+        "asset": "notes/11_variable_transforms_support_and_branches.md",
+        "en": "S11 · Variable transforms：support、inverse branches 与 atoms",
+        "kind": "chapter-note",
+        "zh": "S11 · Variable transforms：support、inverse branches 与 atoms"
+      },
+      "source": "courses/econ0005/notes/11_variable_transforms_support_and_branches.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/12_week03_probability_ii.md",
+        "zh": "10_章节笔记/12_week03_probability_ii.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): S12 · Week 3 当前辅导入口（第四版）",
+        "zh": "章节笔记：S12 · Week 3 当前辅导入口（第四版）"
+      },
+      "site": {
+        "asset": "notes/12_week03_probability_ii.md",
+        "en": "S12 · Week 3 当前辅导入口（第四版）",
+        "kind": "chapter-note",
+        "zh": "S12 · Week 3 当前辅导入口（第四版）"
+      },
+      "source": "courses/econ0005/notes/12_week03_probability_ii.md",
       "status": "ready"
     },
     {
@@ -434,20 +654,280 @@
       "course": "econ0010",
       "language": "both",
       "names": {
-        "en": "08_formulas.md",
-        "zh": "08_公式示例.md"
+        "en": "09_formula-sheet_ECON0010.md",
+        "zh": "09_公式表_ECON0010.md"
       },
       "purpose": {
-        "en": "Provide three sample formulas for the mathematics course.",
-        "zh": "提供数学课的三条公式示例。"
+        "en": "26 formulas, each with conditions, source pages and how it was checked (written in Chinese with English terms).",
+        "zh": "26 条公式，每条写明适用条件、出处页码和核验方式。"
       },
       "site": {
         "asset": "formulas.md",
-        "en": "3 sample formulas",
+        "en": "Formula sheet (26)",
         "kind": "formulas",
-        "zh": "3 条公式示例"
+        "zh": "公式表（26 条）"
       },
-      "source": "courses/econ0010-formulas.md",
+      "source": "courses/econ0010/formula-sheet.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/01_sets_functions_and_notation.md",
+        "zh": "10_章节笔记/01_sets_functions_and_notation.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M01 · Sets、functions 与课程记号",
+        "zh": "章节笔记：M01 · Sets、functions 与课程记号"
+      },
+      "site": {
+        "asset": "notes/01_sets_functions_and_notation.md",
+        "en": "M01 · Sets、functions 与课程记号",
+        "kind": "chapter-note",
+        "zh": "M01 · Sets、functions 与课程记号"
+      },
+      "source": "courses/econ0010/notes/01_sets_functions_and_notation.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/02_vectors_matrices_and_linear_systems.md",
+        "zh": "10_章节笔记/02_vectors_matrices_and_linear_systems.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M02 · Vectors、matrix products 与 linear systems",
+        "zh": "章节笔记：M02 · Vectors、matrix products 与 linear systems"
+      },
+      "site": {
+        "asset": "notes/02_vectors_matrices_and_linear_systems.md",
+        "en": "M02 · Vectors、matrix products 与 linear systems",
+        "kind": "chapter-note",
+        "zh": "M02 · Vectors、matrix products 与 linear systems"
+      },
+      "source": "courses/econ0010/notes/02_vectors_matrices_and_linear_systems.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/03_determinant_eigenvalues_and_powers.md",
+        "zh": "10_章节笔记/03_determinant_eigenvalues_and_powers.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M03 · Determinant、eigenvalues 与 matrix powers",
+        "zh": "章节笔记：M03 · Determinant、eigenvalues 与 matrix powers"
+      },
+      "site": {
+        "asset": "notes/03_determinant_eigenvalues_and_powers.md",
+        "en": "M03 · Determinant、eigenvalues 与 matrix powers",
+        "kind": "chapter-note",
+        "zh": "M03 · Determinant、eigenvalues 与 matrix powers"
+      },
+      "source": "courses/econ0010/notes/03_determinant_eigenvalues_and_powers.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/04_differentiability_gradient_and_chain_rule.md",
+        "zh": "10_章节笔记/04_differentiability_gradient_and_chain_rule.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M04 · Differentiability → linear map → gradient → directional derivative",
+        "zh": "章节笔记：M04 · Differentiability → linear map → gradient → directional derivative"
+      },
+      "site": {
+        "asset": "notes/04_differentiability_gradient_and_chain_rule.md",
+        "en": "M04 · Differentiability → linear map → gradient → directional derivative",
+        "kind": "chapter-note",
+        "zh": "M04 · Differentiability → linear map → gradient → directional derivative"
+      },
+      "source": "courses/econ0010/notes/04_differentiability_gradient_and_chain_rule.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/05_taylor_hessian_and_optimisation.md",
+        "zh": "10_章节笔记/05_taylor_hessian_and_optimisation.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M05 · Taylor、Hessian、quadratic forms 与 unconstrained optimisation",
+        "zh": "章节笔记：M05 · Taylor、Hessian、quadratic forms 与 unconstrained optimisation"
+      },
+      "site": {
+        "asset": "notes/05_taylor_hessian_and_optimisation.md",
+        "en": "M05 · Taylor、Hessian、quadratic forms 与 unconstrained optimisation",
+        "kind": "chapter-note",
+        "zh": "M05 · Taylor、Hessian、quadratic forms 与 unconstrained optimisation"
+      },
+      "source": "courses/econ0010/notes/05_taylor_hessian_and_optimisation.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/06_networks_and_data_orientation.md",
+        "zh": "10_章节笔记/06_networks_and_data_orientation.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M06 · Networks、adjacency powers 与数据的行列方向",
+        "zh": "章节笔记：M06 · Networks、adjacency powers 与数据的行列方向"
+      },
+      "site": {
+        "asset": "notes/06_networks_and_data_orientation.md",
+        "en": "M06 · Networks、adjacency powers 与数据的行列方向",
+        "kind": "chapter-note",
+        "zh": "M06 · Networks、adjacency powers 与数据的行列方向"
+      },
+      "source": "courses/econ0010/notes/06_networks_and_data_orientation.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/07_constrained_optimisation_and_tangent_soc.md",
+        "zh": "10_章节笔记/07_constrained_optimisation_and_tangent_soc.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M07 · Constrained optimisation：从可行方向推导Lagrange与SOC",
+        "zh": "章节笔记：M07 · Constrained optimisation：从可行方向推导Lagrange与SOC"
+      },
+      "site": {
+        "asset": "notes/07_constrained_optimisation_and_tangent_soc.md",
+        "en": "M07 · Constrained optimisation：从可行方向推导Lagrange与SOC",
+        "kind": "chapter-note",
+        "zh": "M07 · Constrained optimisation：从可行方向推导Lagrange与SOC"
+      },
+      "source": "courses/econ0010/notes/07_constrained_optimisation_and_tangent_soc.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/08_class1_economic_models_and_mathematica.md",
+        "zh": "10_章节笔记/08_class1_economic_models_and_mathematica.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M08 · Class 1：economic functions、profit与Mathematica核验",
+        "zh": "章节笔记：M08 · Class 1：economic functions、profit与Mathematica核验"
+      },
+      "site": {
+        "asset": "notes/08_class1_economic_models_and_mathematica.md",
+        "en": "M08 · Class 1：economic functions、profit与Mathematica核验",
+        "kind": "chapter-note",
+        "zh": "M08 · Class 1：economic functions、profit与Mathematica核验"
+      },
+      "source": "courses/econ0010/notes/08_class1_economic_models_and_mathematica.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/09_first_order_dynamics_and_stability.md",
+        "zh": "10_章节笔记/09_first_order_dynamics_and_stability.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M09 · First-order difference/ODE：stationary state与stability",
+        "zh": "章节笔记：M09 · First-order difference/ODE：stationary state与stability"
+      },
+      "site": {
+        "asset": "notes/09_first_order_dynamics_and_stability.md",
+        "en": "M09 · First-order difference/ODE：stationary state与stability",
+        "kind": "chapter-note",
+        "zh": "M09 · First-order difference/ODE：stationary state与stability"
+      },
+      "source": "courses/econ0010/notes/09_first_order_dynamics_and_stability.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/10_matrix_dynamics_exponential_and_linearisation.md",
+        "zh": "10_章节笔记/10_matrix_dynamics_exponential_and_linearisation.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M10 · Matrix dynamics、matrix exponential与linearisation",
+        "zh": "章节笔记：M10 · Matrix dynamics、matrix exponential与linearisation"
+      },
+      "site": {
+        "asset": "notes/10_matrix_dynamics_exponential_and_linearisation.md",
+        "en": "M10 · Matrix dynamics、matrix exponential与linearisation",
+        "kind": "chapter-note",
+        "zh": "M10 · Matrix dynamics、matrix exponential与linearisation"
+      },
+      "source": "courses/econ0010/notes/10_matrix_dynamics_exponential_and_linearisation.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/11_comparative_statics_and_envelope.md",
+        "zh": "10_章节笔记/11_comparative_statics_and_envelope.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M11 · Comparative statics、implicit function与envelope theorem",
+        "zh": "章节笔记：M11 · Comparative statics、implicit function与envelope theorem"
+      },
+      "site": {
+        "asset": "notes/11_comparative_statics_and_envelope.md",
+        "en": "M11 · Comparative statics、implicit function与envelope theorem",
+        "kind": "chapter-note",
+        "zh": "M11 · Comparative statics、implicit function与envelope theorem"
+      },
+      "source": "courses/econ0010/notes/11_comparative_statics_and_envelope.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/12_week2_economic_applications_and_coverage.md",
+        "zh": "10_章节笔记/12_week2_economic_applications_and_coverage.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M12 · Week 2 applications与逐页覆盖核对",
+        "zh": "章节笔记：M12 · Week 2 applications与逐页覆盖核对"
+      },
+      "site": {
+        "asset": "notes/12_week2_economic_applications_and_coverage.md",
+        "en": "M12 · Week 2 applications与逐页覆盖核对",
+        "kind": "chapter-note",
+        "zh": "M12 · Week 2 applications与逐页覆盖核对"
+      },
+      "source": "courses/econ0010/notes/12_week2_economic_applications_and_coverage.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "10_chapter-notes/14_week3_basis_spectral_and_models.md",
+        "zh": "10_章节笔记/14_week3_basis_spectral_and_models.md"
+      },
+      "purpose": {
+        "en": "Chapter note (Chinese with English terms): M14 · Week 3当前入口",
+        "zh": "章节笔记：M14 · Week 3当前入口"
+      },
+      "site": {
+        "asset": "notes/14_week3_basis_spectral_and_models.md",
+        "en": "M14 · Week 3当前入口",
+        "kind": "chapter-note",
+        "zh": "M14 · Week 3当前入口"
+      },
+      "source": "courses/econ0010/notes/14_week3_basis_spectral_and_models.md",
       "status": "ready"
     },
     {

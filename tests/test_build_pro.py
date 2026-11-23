@@ -41,7 +41,11 @@ class BuildProTest(TemporaryTestCase):
                     if entry["kind"] == "readme":
                         self.assertIn(b"ChatGPT", asset)
                         self.assertIn(b"Claude", asset)
-                self.assertEqual(len(expected), 10)
+                kit = json.loads((ROOT / "pro" / "kit.json").read_text(encoding="utf-8"))
+                ready = [e for e in kit["entries"] if e["status"] == "ready"
+                         and e["course"] in (cid, "common") and e["language"] in (lang, "both")]
+                self.assertEqual(len(expected), len(ready))
+                self.assertGreaterEqual(len(expected), 10)
                 manifest_path = prefix + "manifest.json"
                 manifest_bytes = archive.read(manifest_path)
                 manifest = json.loads(manifest_bytes)
