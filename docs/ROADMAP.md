@@ -19,6 +19,13 @@ tests/              单元测试与门禁测试
 
 学生的课程工作区放在 `local/`（Git 忽略），备份用 `tutormax backup`，或推到学生自己的**私有**仓库。
 
+## Pro 与 Max 的定位（2026-11-23 维护者确认）
+
+- **Pro**：Max 教学内容的简易版。教学风格提炼（pedagogy condensation）已经做好；不用 sub-agent，由 Project 里的 AI 自己复查（备课、范围自查、正确性自查）；不含动画和专业软件。相当于维护者本机 workflow 的简易版。
+- **Max**：满血版。两条起步路线：① 用维护者的课程范围和教法（`init --from-pack`）；② 自建课程、自己提炼（0.1 先手写一两条讲法，自动提炼在 0.2）。由 AI 引导配置 sub-agent 和专业软件。
+- Pro 带走的是**现成教法和复查指引**；Max 多出来的是**自建课程、独立审查和按需工具**。两者读取同一份包（`pro/`）。
+- Max 的入口是对 AI 说「开始 Max」或「继续」，引导由 `tutormax next` 每次重新推算。
+
 ## AI 接入分层（2026-11-23 维护者认可）
 
 Claude Code 和 Codex 都支持 skills（`SKILL.md`）、子代理和 hooks。Max 用同一套源文件，由 `tutormax sync` 生成两边的配置。
