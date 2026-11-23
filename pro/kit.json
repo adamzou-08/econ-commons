@@ -353,6 +353,7 @@
     {
       "course": "common",
       "language": "both",
+      "max": "pedagogy",
       "names": {
         "en": "06_teaching-method.md",
         "zh": "06_教学方法.md"
@@ -373,6 +374,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "07_course-note.md",
         "zh": "07_课程说明与原创例子.md"
@@ -393,6 +395,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "09_formula-sheet_ECON0005.md",
         "zh": "09_公式表_ECON0005.md"
@@ -413,6 +416,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/01_probability_events_and_counting.md",
         "zh": "10_章节笔记/01_probability_events_and_counting.md"
@@ -433,6 +437,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/02_conditional_probability_bayes_independence.md",
         "zh": "10_章节笔记/02_conditional_probability_bayes_independence.md"
@@ -453,6 +458,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/03_random_variables_distributions_and_joint_tables.md",
         "zh": "10_章节笔记/03_random_variables_distributions_and_joint_tables.md"
@@ -473,6 +479,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/04_expectation_covariance_and_population_regression.md",
         "zh": "10_章节笔记/04_expectation_covariance_and_population_regression.md"
@@ -493,6 +500,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/05_lln_clt_and_sampling_distributions.md",
         "zh": "10_章节笔记/05_lln_clt_and_sampling_distributions.md"
@@ -513,6 +521,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/06_point_estimation_and_confidence_intervals.md",
         "zh": "10_章节笔记/06_point_estimation_and_confidence_intervals.md"
@@ -533,6 +542,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/07_hypothesis_testing_and_decision_errors.md",
         "zh": "10_章节笔记/07_hypothesis_testing_and_decision_errors.md"
@@ -553,6 +563,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/08_point_estimation_likelihood_and_boundaries.md",
         "zh": "10_章节笔记/08_point_estimation_likelihood_and_boundaries.md"
@@ -573,6 +584,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/10_distribution_models_and_parameter_conventions.md",
         "zh": "10_章节笔记/10_distribution_models_and_parameter_conventions.md"
@@ -593,6 +605,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/11_variable_transforms_support_and_branches.md",
         "zh": "10_章节笔记/11_variable_transforms_support_and_branches.md"
@@ -613,6 +626,7 @@
     {
       "course": "econ0005",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/12_week03_probability_ii.md",
         "zh": "10_章节笔记/12_week03_probability_ii.md"
@@ -633,6 +647,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "07_course-note.md",
         "zh": "07_课程说明与原创例子.md"
@@ -653,6 +668,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "09_formula-sheet_ECON0010.md",
         "zh": "09_公式表_ECON0010.md"
@@ -673,6 +689,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/01_sets_functions_and_notation.md",
         "zh": "10_章节笔记/01_sets_functions_and_notation.md"
@@ -693,6 +710,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/02_vectors_matrices_and_linear_systems.md",
         "zh": "10_章节笔记/02_vectors_matrices_and_linear_systems.md"
@@ -713,6 +731,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/03_determinant_eigenvalues_and_powers.md",
         "zh": "10_章节笔记/03_determinant_eigenvalues_and_powers.md"
@@ -733,6 +752,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/04_differentiability_gradient_and_chain_rule.md",
         "zh": "10_章节笔记/04_differentiability_gradient_and_chain_rule.md"
@@ -753,6 +773,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/05_taylor_hessian_and_optimisation.md",
         "zh": "10_章节笔记/05_taylor_hessian_and_optimisation.md"
@@ -773,6 +794,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/06_networks_and_data_orientation.md",
         "zh": "10_章节笔记/06_networks_and_data_orientation.md"
@@ -793,6 +815,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/07_constrained_optimisation_and_tangent_soc.md",
         "zh": "10_章节笔记/07_constrained_optimisation_and_tangent_soc.md"
@@ -813,6 +836,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/08_class1_economic_models_and_mathematica.md",
         "zh": "10_章节笔记/08_class1_economic_models_and_mathematica.md"
@@ -833,6 +857,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/09_first_order_dynamics_and_stability.md",
         "zh": "10_章节笔记/09_first_order_dynamics_and_stability.md"
@@ -853,6 +878,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/10_matrix_dynamics_exponential_and_linearisation.md",
         "zh": "10_章节笔记/10_matrix_dynamics_exponential_and_linearisation.md"
@@ -873,6 +899,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/11_comparative_statics_and_envelope.md",
         "zh": "10_章节笔记/11_comparative_statics_and_envelope.md"
@@ -893,6 +920,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/12_week2_economic_applications_and_coverage.md",
         "zh": "10_章节笔记/12_week2_economic_applications_and_coverage.md"
@@ -913,6 +941,7 @@
     {
       "course": "econ0010",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "10_chapter-notes/14_week3_basis_spectral_and_models.md",
         "zh": "10_章节笔记/14_week3_basis_spectral_and_models.md"
@@ -934,6 +963,7 @@
       "course": "common",
       "generate": "topics",
       "language": "both",
+      "max": "reference",
       "names": {
         "en": "08_topics.md",
         "zh": "08_主题导航.md"
@@ -954,6 +984,7 @@
     {
       "course": "common",
       "language": "both",
+      "max": "pedagogy",
       "names": {
         "en": "09_TEACHING_SKILL.md",
         "zh": "09_TEACHING_SKILL.md"
@@ -968,6 +999,7 @@
     {
       "course": "common",
       "language": "both",
+      "max": "pedagogy",
       "names": {
         "en": "10_example-dialogues.md",
         "zh": "10_示范对话.md"
@@ -982,6 +1014,7 @@
     {
       "course": "common",
       "language": "both",
+      "max": "pedagogy",
       "names": {
         "en": "11_teaching-style-tests.md",
         "zh": "11_教学风格测试.md"

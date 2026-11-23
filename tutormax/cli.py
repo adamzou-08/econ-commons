@@ -47,7 +47,10 @@ def main():
                                 metavar="{doctor,init,demo,request,check,pack,backup,restore,sync,hook}")
     create = sub.add_parser("init")
     create.add_argument("workspace", type=Path)
-    create.add_argument("--course", required=True)
+    route = create.add_mutually_exclusive_group(required=True)
+    route.add_argument("--course")
+    route.add_argument("--from-pack", metavar="COURSE_ID",
+                       help="导入课程包 / Import a course pack (econ0005 or econ0010)")
     create.add_argument("--language", default="zh")
     create.add_argument("--author-session", required=True)
     for name in ("demo", "request", "check", "pack"):
@@ -87,7 +90,7 @@ def main():
         if args.action == "hook":
             return hook_command(args.event, args.client)
         if args.action == "init":
-            init(args.workspace, args.course, args.language, args.author_session)
+            init(args.workspace, args.course, args.language, args.author_session, from_pack=args.from_pack)
             print(f"Created {args.workspace}; draft scope and lesson, then request both reviews.")
         elif args.action == "demo":
             demo(args.workspace)

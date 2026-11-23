@@ -54,6 +54,27 @@ def available_module(name):
         return False
 
 
+def has_repository_marker(root):
+    """Read the checkout's single-line project name on Python 3.9 and later."""
+    if not (root / "tutormax").is_dir():
+        return False
+    try:
+        project = (root / "pyproject.toml").read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return False
+
+    in_project = False
+    for raw_line in project.splitlines():
+        line = raw_line.partition("#")[0].strip()
+        if line.startswith("["):
+            in_project = line.endswith("]") and line[1:-1].strip() == "project"
+        elif in_project:
+            key, _, value = line.partition("=")
+            if key.strip() == "name":
+                return value.strip() in ('"tutormax"', "'tutormax'")
+    return False
+
+
 def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
     checks = []
 
@@ -69,20 +90,22 @@ def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
         add("python", False, "从 python.org 安装 Python 3.9 或更新的版本。",
             "Install Python 3.9 or later from python.org.")
 
-    git = shutil.which("git")
+    git = shutil.which("git") if (root / ".git").exists() else None
     git_ok = git is not None and bool(git_output(git, cwd, "--version"))
     if git_ok:
         add("git", True, "Git 可用。", "Git is ready.")
     else:
-        add("git", False, "安装 Git。macOS 运行 `xcode-select --install`。Windows 运行 `winget install --id Git.Git -e`。",
-            "Install Git. On macOS run `xcode-select --install`. On Windows run `winget install --id Git.Git -e`.")
-    toplevel = git_output(git, cwd, "rev-parse", "--show-toplevel") if git_ok else None
-    repo_ok = toplevel is not None and Path(toplevel).resolve() == root.resolve()
-    if repo_ok:
+        add("git", False, "要用 Git 更新，请通过 git clone 获取仓库。",
+            "To update with Git, get the repository with git clone.", required=False)
+    repo_ok = cwd.resolve().is_relative_to(root.resolve()) and has_repository_marker(root)
+    if not repo_ok:
+        add("repository", False, "在终端打开 ECON Commons 仓库的根目录。",
+            "Open the ECON Commons repository folder in your terminal.")
+    elif git_ok:
         add("repository", True, "当前位于 ECON Commons 仓库。", "You are in the ECON Commons checkout.")
     else:
-        add("repository", False, "在终端打开 clone 得到的 econ-commons 文件夹。",
-            "Open the cloned econ-commons folder in your terminal.")
+        add("repository", False, "已识别 ECON Commons 仓库。当前无法用 Git 更新。",
+            "ECON Commons repository found. Git updates are unavailable here.", required=False)
 
     tools = [name for name in ("claude", "codex") if shutil.which(name)]
     # A hook is only ever started by the AI tool itself, even when that tool is not on PATH
@@ -150,6 +173,8 @@ def doctor_command(root, workspace, as_json, lang):
         print(json_bytes(report).decode("utf-8"), end="")
     else:
         marks = {"pass": "✓", "fail": "✗", "skip": "–"}
+        if sys.stdout.isatty():
+            marks["skip"] = "\x1b[33m–\x1b[0m"
         for check in report["checks"]:
             print(marks[check["status"]], check["message"])
     return int(not report["ok"])

@@ -99,6 +99,17 @@ class BuildProTest(TemporaryTestCase):
                     with ZipFile(self.temp / item["path"]) as archive:
                         self.assertEqual({row.date_time for row in archive.infolist()}, {timestamp})
 
+    def test_max_markers_do_not_change_release_artifacts(self):
+        kit = build_pro.read_kit(ROOT)
+        marked, unmarked = self.temp / "marked", self.temp / "unmarked"
+        build_pro.build(marked)
+        for entry in kit["entries"]:
+            entry.pop("max", None)
+        with patch.object(build_pro, "read_kit", return_value=kit):
+            build_pro.build(unmarked)
+        self.assertEqual({p.relative_to(marked): p.read_bytes() for p in marked.rglob("*") if p.is_file()},
+                         {p.relative_to(unmarked): p.read_bytes() for p in unmarked.rglob("*") if p.is_file()})
+
     def test_release_rejects_mismatched_tag(self):
         kit = build_pro.read_kit(ROOT)
         expected = f"pro-v{kit['version']}"
@@ -163,6 +174,14 @@ class ProGateTest(TemporaryTestCase):
         with self.assertRaisesRegex(ValueError, r"Missing file: pro/common/workflow\.md"):
             self.build()
         self.assertFalse(self.out.exists())
+
+    def test_invalid_max_marker_is_rejected(self):
+        for marker in ("references", None, ["pedagogy"]):
+            with self.subTest(marker=marker):
+                self.kit["entries"][0]["max"] = marker
+                save(self.pro / "kit.json", self.kit)
+                with self.assertRaisesRegex(ValueError, r"invalid max field"):
+                    build_pro.read_kit(self.temp)
 
     def test_missing_draft_source_is_reported_even_in_release(self):
         self.add_entry("common/draft.md", "draft.md", None, status="draft")
