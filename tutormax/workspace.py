@@ -73,16 +73,20 @@ def citations(entries, available, target):
     return result
 
 
-def lesson(workspace):
+def read_scope(workspace):
     raw_scope = local_file(workspace, "scope.json").read_bytes()
     scope = json.loads(raw_scope)
     demand(isinstance(scope, dict) and scope.get("schema") == 1, "Expected scope schema 1")
     for key in ("course", "language", "author_session"):
         demand(nonempty(scope.get(key)), f"scope.json needs {key}")
-    demand(scope.get("confirmed") is True, "Confirm the scope with the learner first")
+    return raw_scope, scope
+
+
+def scope_inputs(workspace, raw_scope, scope):
+    demand(isinstance(scope.get("confirmed"), bool), "scope.json confirmed must be true or false")
     sources = validate_ids(scope.get("sources"), "sources")
     targets = validate_ids(scope.get("targets"), "targets")
-    demand(targets, "List at least one confirmed target")
+    demand(targets or not scope["confirmed"], "List at least one confirmed target")
     fingerprints = {"scope.json": digest(raw_scope)}
     primaries = {}
     paths = set()
@@ -103,6 +107,13 @@ def lesson(workspace):
         refs = citations(target.get("refs"), sources, key)
         if primaries:
             demand(any(src in primaries for src, _ in refs), f"{key}: add syllabus/slide location or narrow the confirmed scope")
+    return sources, targets, primaries, basis, fingerprints
+
+
+def lesson(workspace):
+    raw_scope, scope = read_scope(workspace)
+    demand(scope.get("confirmed") is True, "Confirm the scope with the learner first")
+    sources, targets, primaries, basis, fingerprints = scope_inputs(workspace, raw_scope, scope)
     contents, anchors = {}, {}
     for file in DOCUMENTS:
         data = local_file(workspace, file).read_bytes()

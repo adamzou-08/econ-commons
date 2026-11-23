@@ -1,0 +1,14 @@
+{
+  "SessionStart": {
+    "hook": "session-start",
+    "matcher": "startup",
+    "on_error": "allow",
+    "timeout": 20
+  },
+  "PreToolUse": {
+    "hook": "pre-commit-guard",
+    "matcher": "Bash",
+    "on_error": "block",
+    "timeout": 60
+  }
+}

@@ -1,6 +1,6 @@
 ---
 name: coverage-check
-description: Independently list source requirements and check a frozen lesson against them. Return a coverage report for the author to save.
+description: "Independently list source requirements and check a frozen lesson against them. Return a coverage report for the author to save."
 tools: Read, Glob, Grep
 model: inherit
 ---

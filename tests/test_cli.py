@@ -1,14 +1,16 @@
 import json
+import shlex
 
 from tests._support import TemporaryTestCase, cli
 from tutormax import __version__
+from tutormax.workspace import demo
 
 
 class CliTest(TemporaryTestCase):
     def test_help_and_version(self):
         help_result = cli("--help")
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
-        self.assertIn("{init,demo,request,check,pack}", help_result.stdout)
+        self.assertIn("{init,demo,request,check,pack,sync,doctor,hook}", help_result.stdout)
 
         version_result = cli("--version")
         self.assertEqual(version_result.returncode, 0, version_result.stderr)
@@ -29,3 +31,20 @@ class CliTest(TemporaryTestCase):
         self.assertEqual(check.returncode, 1)
         self.assertEqual(check.stderr, "BLOCKED: Missing file: reviews/coverage-check.json | "
                                       "Missing file: reviews/math-check.json\n")
+
+    def test_codex_request_command_preserves_workspace_and_review_template(self):
+        workspace = self.temp / "course with 'quote'"
+        demo(workspace)
+        command = cli("request", workspace, "coverage-check", "--codex-command")
+        self.assertEqual(command.returncode, 0, command.stderr)
+        prompt_command, _, codex = command.stdout.strip().partition(" | ")
+        self.assertEqual(codex, "codex exec -s read-only --ephemeral -")
+        prompt_args = shlex.split(prompt_command)[-5:]
+        self.assertEqual(prompt_args, ["request", "--codex-prompt", "--", str(workspace), "coverage-check"])
+
+        prompt = cli(*prompt_args)
+        self.assertEqual(prompt.returncode, 0, prompt.stderr)
+        instructions, data = prompt.stdout.split("\n\n", 1)
+        self.assertIn("tutormax/agents/coverage-check.md", instructions)
+        self.assertRegex(instructions, r"coverage-check-[a-f0-9]{32} for reviewer_session")
+        self.assertEqual(json.loads(data), json.loads(cli("request", workspace, "coverage-check").stdout))

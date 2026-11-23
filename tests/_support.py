@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,9 +20,13 @@ class TemporaryTestCase(unittest.TestCase):
         self.temp = Path(temporary.name)
 
 
-def cli(*args):
+def cli(*args, cwd=ROOT, input=None):
     return subprocess.run([sys.executable, "-B", "-X", "utf8", "-m", "tutormax", *map(str, args)],
-                          capture_output=True, encoding="utf-8", cwd=ROOT)
+                          capture_output=True, encoding="utf-8", cwd=cwd, input=input)
+
+
+def copy_max_sources(destination):
+    shutil.copytree(ROOT / "tutormax", destination / "tutormax", ignore=shutil.ignore_patterns("__pycache__"))
 
 
 def save(path, data):

@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "sh tutormax/run_hook.sh block pre-commit-guard --client codex",
+            "commandWindows": "cmd.exe /d /c tutormax\\run_hook.cmd block pre-commit-guard --client codex",
+            "timeout": 60,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "sh tutormax/run_hook.sh allow session-start --client codex",
+            "commandWindows": "cmd.exe /d /c tutormax\\run_hook.cmd allow session-start --client codex",
+            "timeout": 20,
+            "type": "command"
+          }
+        ],
+        "matcher": "startup"
+      }
+    ]
+  }
+}
