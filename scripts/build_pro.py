@@ -1,14 +1,19 @@
 """Build the two Pro kits and a static fragment compatible with the study hub."""
 import argparse
 import json
+import sys
 from pathlib import Path
 
-from portable import digest, json_bytes, local_file, write_atomic, zip_bytes
+ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__" and not __package__:
+    # Direct script execution starts with scripts/ on the import path.
+    sys.path.insert(0, str(ROOT))
 
-ROOT = Path(__file__).resolve().parent
+from tutormax.portable import digest, json_bytes, local_file, write_atomic, zip_bytes
+
 COURSES = ("econ0010", "econ0005")
 LANGS = ("zh", "en")
-VERSION = "0.1.0-demo.1"
+PRO_DEMO_VERSION = "0.1.0-demo.1"
 
 
 def select_catalogue(hub):
@@ -79,7 +84,7 @@ def kit_items(cid, course):
 def build(out):
     courses = json.loads((ROOT / "pro" / "catalogue.json").read_bytes())
     fragment = {"starter": {}, "docs": {}, "courses": {}}
-    release = {"version": VERSION, "kits": [], "max": {
+    release = {"version": PRO_DEMO_VERSION, "kits": [], "max": {
         "status": "local-demo", "entry": "CLAUDE.md", "repo_url": None, "release_tag": None,
         "roles": ["coverage-check", "math-check"],
     }}

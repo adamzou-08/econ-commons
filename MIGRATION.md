@@ -9,7 +9,7 @@
 
 ## Pro 的网站接口
 
-先运行 python3 build_demo.py。build/site/f/starter/<course>/migration-demo/ 是各课程可随站部署的静态文件树。build/site/catalogue-fragment.json 包含三块数据。
+在仓库根目录运行 `python3 scripts/build_pro.py`。build/site/f/starter/<course>/migration-demo/ 是各课程可随站部署的静态文件树。build/site/catalogue-fragment.json 包含三块数据。
 
 | 数据 | 原站怎样用 |
 | --- | --- |
@@ -17,18 +17,18 @@
 | courses[课程].instructions 和 prep_prompt | 原站复制 Project 指令以及根据课程、周次和语言生成备课提示。两课继续走本来的页面入口。 |
 | docs | 保留 e05-formulas / e10-formulas 等已有阅读入口，给 demo 新文档分配稳定键。旧 Pro 目录的阅读键在替换时同步更新。 |
 
-Claude 若采纳这套资源，可在自己的试验分支用以下函数组装 catalogue。函数返回新对象，仅替换 Pro 相关字段。构建阶段还需将上述 migration-demo/ 资产放进新的站点输出目录。原站 build.py 会重新生成 dist，接入应落在 catalogue 序列化之前。正式切换后另行复核发布资产清单，防止旧的私人笔记还以静态文件存在。原页面的第五步覆盖按钮使用内置 COVER_PROMPT；包内 04、05 已可直接使用，按钮的展示和接线留给前端负责人。
+Claude 若采纳这套资源，可在自己的试验分支用以下函数组装 catalogue。示例从本仓库根目录运行。函数返回新对象，仅替换 Pro 相关字段。构建阶段还需将上述 migration-demo/ 资产放进新的站点输出目录。原站 build.py 会重新生成 dist，接入应落在 catalogue 序列化之前。正式切换后另行复核发布资产清单，防止旧的私人笔记还以静态文件存在。原页面的第五步覆盖按钮使用内置 COVER_PROMPT；包内 04、05 已可直接使用，按钮的展示和接线留给前端负责人。
 
 ~~~python
 import json
 from pathlib import Path
-from site_bridge import with_pro
+from scripts.site_bridge import with_pro
 
 fragment = json.loads(Path("build/site/catalogue-fragment.json").read_bytes())
 candidate_catalogue = with_pro(catalogue, fragment)
 ~~~
 
-verify_demo.py --hub 会读取已有 dist/index.html 的实际 catalogue，在内存中应用同一函数，运行现有 template.html 里的下载、翻译和备课函数，并将四组成员逐字节与预构建 ZIP 比对。检查覆盖按钮选了哪些文件以及文件内容。Artifact 服务的保存确认窗口和真实学生授课需要在相应账户中体验。
+`python3 scripts/verify.py --hub <study-hub>` 会读取已有 dist/index.html 的实际 catalogue，在内存中应用同一函数，运行现有 template.html 里的下载、翻译和备课函数，并将四组成员逐字节与预构建 ZIP 比对。检查覆盖按钮选了哪些文件以及文件内容。Artifact 服务的保存确认窗口和真实学生授课需要在相应账户中体验。
 
 ## Max 与 GitHub
 
