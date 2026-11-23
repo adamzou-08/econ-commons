@@ -1,21 +1,28 @@
 import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
-from scripts.build_pro import build
-from tests._support import ROOT, TemporaryTestCase
+from scripts import build_pro
+from tests._support import ROOT, TemporaryTestCase, save
 from tutormax.portable import digest
 
 
 class BuildProTest(TemporaryTestCase):
     def test_site_zip_bytes_match_every_localised_member(self):
         out = self.temp / "out"
-        release = build(out)
+        release = build_pro.build(out)
         fragment = json.loads((out / "site/catalogue-fragment.json").read_bytes())
         self.assertEqual(len(release["kits"]), 4)
         for kit in release["kits"]:
             cid, lang = kit["course"], kit["lang"]
             prefix = cid.upper() + (" 前置资料包/" if lang == "zh" else " starter kit/")
             path = out / kit["path"]
+            self.assertEqual(path.name, f"econ-commons-pro-{cid}-{lang}-{release['version']}.zip")
             self.assertEqual((path.stat().st_size, digest(path.read_bytes())), (kit["size"], kit["sha256"]))
             with ZipFile(path) as archive:
                 self.assertIsNone(archive.testzip())
@@ -23,7 +30,7 @@ class BuildProTest(TemporaryTestCase):
                 for entry in fragment["starter"][cid]:
                     if entry["lang"] not in (lang, "both"):
                         continue
-                    self.assertEqual(set(entry), {"path","name","name_en","zh","en","kind","lang","size"})
+                    self.assertEqual(set(entry), {"path", "name", "name_en", "zh", "en", "kind", "lang", "size"})
                     asset = (out / "site" / entry["path"]).read_bytes()
                     self.assertEqual(len(asset), entry["size"])
                     self.assertTrue(entry["path"].startswith(f"f/starter/{cid}/"))
@@ -31,24 +38,206 @@ class BuildProTest(TemporaryTestCase):
                     expected[prefix + name] = asset
                     if entry["kind"] == "instructions":
                         self.assertEqual(asset.decode().strip(), fragment["courses"][cid]["instructions"][lang])
+                    if entry["kind"] == "readme":
+                        self.assertIn(b"ChatGPT", asset)
+                        self.assertIn(b"Claude", asset)
                 self.assertEqual(len(expected), 10)
+                manifest_path = prefix + "manifest.json"
+                manifest_bytes = archive.read(manifest_path)
+                manifest = json.loads(manifest_bytes)
+                self.assertEqual((manifest["version"], manifest["course"], manifest["lang"]),
+                                 (release["version"], cid, lang))
+                self.assertEqual(manifest["files"], {name[len(prefix):]: {"size": len(data), "sha256": digest(data)}
+                                                     for name, data in expected.items()})
+                expected[manifest_path] = manifest_bytes
                 self.assertEqual({n: archive.read(n) for n in archive.namelist()}, expected)
-                self.assertFalse(any(n.lower().endswith((".pdf",".nb",".docx")) for n in expected))
+                self.assertFalse(any(n.lower().endswith((".pdf", ".nb", ".docx")) for n in expected))
         for doc in fragment["docs"].values():
             self.assertTrue((out / "site" / doc["path"]).is_file())
 
     def test_pro_reproducible_and_course_specific(self):
-        first = build(self.temp / "one")
-        second = build(self.temp / "two")
+        with patch.dict(os.environ):
+            os.environ.pop("SOURCE_DATE_EPOCH", None)
+            first = build_pro.build(self.temp / "one")
+            second = build_pro.build(self.temp / "two")
         self.assertEqual(first, second)
-        courses = json.loads((ROOT / "pro/catalogue.json").read_bytes())
-        self.assertEqual(set(courses), {"econ0005","econ0010"})
+        checksums = []
+        for item in first["kits"]:
+            path = item["path"]
+            archive = (self.temp / "one" / path).read_bytes()
+            self.assertEqual(archive, (self.temp / "two" / path).read_bytes())
+            checksums.append(f"{digest(archive)}  {Path(path).name}")
+            with ZipFile(self.temp / "one" / path) as zipped:
+                self.assertEqual({info.date_time for info in zipped.infolist()}, {(2020, 1, 1, 0, 0, 0)})
+                self.assertEqual(zipped.namelist(), sorted(zipped.namelist()))
+        expected = ("\n".join(sorted(checksums, key=lambda line: line.split("  ")[1])) + "\n").encode("utf-8")
+        for folder in ("one", "two"):
+            self.assertEqual((self.temp / folder / first["checksums"]).read_bytes(), expected)
+        catalogue = (ROOT / "pro/catalogue.json").read_bytes()
+        self.assertEqual(catalogue, build_pro.catalogue_bytes(build_pro.read_kit(ROOT)))
+        courses = json.loads(catalogue)
+        self.assertEqual(set(courses), {"econ0005", "econ0010"})
         for course in courses.values():
-            self.assertEqual(set(course), {"short","code","title","topics"})
-            self.assertTrue(all(set(t) == {"zh","en","slug"} for t in course["topics"]))
+            self.assertEqual(set(course), {"short", "code", "title", "topics"})
+            self.assertTrue(all(set(t) == {"zh", "en", "slug"} for t in course["topics"]))
         root = self.temp / "one/site/f/starter"
         stats = (root / "econ0005/migration-demo/course-note.md").read_text(encoding="utf-8")
         maths = (root / "econ0010/migration-demo/course-note.md").read_text(encoding="utf-8")
         self.assertIn("slides", stats)
         self.assertIn("AMET", maths)
         self.assertNotEqual(stats, maths)
+
+    def test_source_date_epoch_is_used_for_every_member(self):
+        for epoch, timestamp in (("1704067201", (2024, 1, 1, 0, 0, 0)), ("0", (1980, 1, 1, 0, 0, 0))):
+            with self.subTest(epoch=epoch), patch.dict(os.environ, {"SOURCE_DATE_EPOCH": epoch}):
+                release = build_pro.build(self.temp)
+                for item in release["kits"]:
+                    with ZipFile(self.temp / item["path"]) as archive:
+                        self.assertEqual({row.date_time for row in archive.infolist()}, {timestamp})
+
+    def test_release_rejects_mismatched_tag(self):
+        kit = build_pro.read_kit(ROOT)
+        expected = f"pro-v{kit['version']}"
+        out = self.temp / "bad-tag"
+        result = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", "scripts/build_pro.py", "--release",
+             "--tag", expected + "-other", "--out", str(out)],
+            cwd=ROOT, capture_output=True, encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"expected {expected}", result.stderr)
+        self.assertFalse(out.exists())
+        self.assertEqual(build_pro.build(out, tag=expected)["tag"], expected)
+
+
+class ProGateTest(TemporaryTestCase):
+    def setUp(self):
+        super().setUp()
+        self.pro = self.temp / "pro"
+        shutil.copytree(ROOT / "pro", self.pro)
+        self.kit = json.loads((self.pro / "kit.json").read_bytes())
+        self.out = self.temp / "out"
+
+    def add_entry(self, source, name, data, *, course="common", language="both", status="ready"):
+        if data is not None:
+            path = self.pro / source
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        self.kit["entries"].append({
+            "source": source, "names": {"zh": name, "en": name}, "course": course, "language": language,
+            "status": status, "purpose": {"zh": "合成验收资料", "en": "Synthetic test document"},
+        })
+        save(self.pro / "kit.json", self.kit)
+
+    def build(self, *, preview=False):
+        return build_pro.build(self.out, root=self.temp, preview=preview)
+
+    def test_unlisted_file_is_ignored(self):
+        unlisted = b"Unlisted fixture.\n"
+        (self.pro / "common/unlisted.md").write_bytes(unlisted)
+        for item in self.build()["kits"]:
+            with ZipFile(self.out / item["path"]) as archive:
+                self.assertFalse(any(name.endswith("/unlisted.md") for name in archive.namelist()))
+                self.assertNotIn(unlisted, [archive.read(name) for name in archive.namelist()])
+        self.assertFalse(any((self.out / "site").rglob("unlisted.md")))
+
+    def test_archive_readback_blocks_an_extra_entry(self):
+        make_zip = build_pro.make_zip
+
+        def extra_member(members, timestamp):
+            folder = next(iter(members)).split("/")[0]
+            return make_zip({**members, f"{folder}/unlisted.txt": b"Extra"}, timestamp)
+
+        with patch.object(build_pro, "make_zip", side_effect=extra_member):
+            with self.assertRaisesRegex(ValueError, "differs from the whitelist"):
+                self.build()
+        self.assertFalse(self.out.exists())
+
+    def test_missing_source_is_reported(self):
+        path = self.pro / "common/workflow.md"
+        path.rename(path.with_name("renamed.md"))
+        with self.assertRaisesRegex(ValueError, r"Missing file: pro/common/workflow\.md"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
+    def test_missing_draft_source_is_reported_even_in_release(self):
+        self.add_entry("common/draft.md", "draft.md", None, status="draft")
+        with self.assertRaisesRegex(ValueError, r"Missing file: pro/common/draft\.md"):
+            self.build()
+
+    def test_privacy_blocks_packaged_text(self):
+        fixtures = [
+            ("e-mail address", "student@" + "school.invalid"),
+            ("local path", "/" + "home" + "/student/slides.md"),
+            ("private marker", "私人" + "题库"),
+            ("course file link", "pluginfile" + ".php"),
+        ]
+        self.add_entry("common/private-test.md", "private-test.md", b"")
+        for label, content in fixtures:
+            with self.subTest(label=label):
+                (self.pro / "common/private-test.md").write_bytes((content + "\n").encode("utf-8"))
+                with self.assertRaisesRegex(ValueError, rf"private-test\.md:1: {label}"):
+                    self.build()
+                self.assertFalse(self.out.exists())
+
+    def test_privacy_blocks_original_format_even_if_member_is_markdown(self):
+        self.add_entry("common/source.pdf", "renamed.md", b"Synthetic test bytes\n")
+        with self.assertRaisesRegex(ValueError, r"source\.pdf: course document type"):
+            self.build()
+        self.assertFalse(self.out.exists())
+
+    def test_draft_and_gated_entries_respect_mode_course_and_language(self):
+        self.add_entry("common/draft.md", "draft.md", b"Draft.\n",
+                       status="draft", language="en", course="econ0005")
+        self.add_entry("courses/pending.md", "future.md", b"Still gated.\n",
+                       status="gated", language="en", course="econ0005")
+        for preview in (False, True):
+            release = self.build(preview=preview)
+            for item in release["kits"]:
+                matches_scope = (item["course"], item["lang"]) == ("econ0005", "en")
+                with ZipFile(self.out / item["path"]) as archive:
+                    members = {name.split("/", 1)[1]: archive.read(name) for name in archive.namelist()}
+                manifest = json.loads(members["manifest.json"])
+                pending = {entry["source"] for entry in manifest["pending"]}
+                self.assertIn("common/TEACHING_SKILL.md", pending)
+                self.assertNotIn("09_TEACHING_SKILL.md", members)
+                self.assertNotIn("future.md", members)
+                self.assertEqual("courses/pending.md" in pending, matches_scope)
+                self.assertEqual("draft.md" in members, preview and matches_scope)
+
+    def test_markdown_links_are_verified_against_selected_zip_paths(self):
+        fixtures = (
+            '[Missing](file.md "title")\n',
+            '![Missing](<assets/my photo.png>)\n',
+            '[Missing][alias]\n\n[alias]:\n  ../outside.md\n',
+            '> [Missing][alias]\n>\n> [alias]: ../outside.md\n',
+            '<a href="missing.md">Read</a>\n',
+            '[Outside](%2e%2e/02_WORKFLOW.md)\n',
+            '` Unclosed code\n\n[Visible](missing.md)\n\n` Another paragraph\n',
+            '`<!--` [Visible](missing.md)\n',
+            '[Draft](draft.md)\n',
+        )
+        self.add_entry("common/draft.md", "draft.md", b"Draft target.\n", status="draft")
+        self.add_entry("common/links.md", "links.md", b"")
+        for markdown in fixtures:
+            with self.subTest(markdown=markdown):
+                (self.pro / "common/links.md").write_bytes(markdown.encode("utf-8"))
+                with self.assertRaisesRegex(ValueError, r"links\.md has a Markdown link outside the package"):
+                    self.build()
+                self.assertFalse(self.out.exists())
+        self.build(preview=True)
+
+    def test_markdown_links_to_members_and_code_examples_pass(self):
+        markdown = (
+            "[Workflow](../02_WORKFLOW.md#start)\n"
+            "[Sample](<my sample(1).md> 'title')\n"
+            "[Reference][ref]\n\n[ref]: my%20sample(1).md?view=1\n\n"
+            "<a href='../manifest.json'>Manifest</a>\n"
+            "[Section](#local) and [external](https://example.org/readme.md)\n\n"
+            "<!-- [Example](missing.md) -->\n"
+            "`[Example](missing.md)`\n\n"
+            "```md\n[Example](missing.md)\n```\n"
+        )
+        self.add_entry("common/linked.md", "docs/links.md", markdown.encode("utf-8"))
+        self.add_entry("common/sample.md", "docs/my sample(1).md", b"Sample.\n")
+        self.assertEqual(len(self.build()["kits"]), 4)
