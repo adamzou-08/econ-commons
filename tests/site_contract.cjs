@@ -1,4 +1,4 @@
-/* Invoked by scripts/verify.py --hub with the merged Pro catalogue on stdin. */
+/* Deprecated demo check for in-browser ZIP assembly. verify.py --hub checks prebuilt ZIPs. */
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
