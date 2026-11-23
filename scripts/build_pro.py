@@ -61,16 +61,20 @@ def select_catalogue(hub):
 def readme(course, lang):
     steps = {
         "zh": (
-            "1. 解压 ZIP，打开包内的项目指令文本文件。\n"
-            "2. 在 ChatGPT 新建 Project，将文本粘贴到项目指令，再上传包内的学习文档和你选用的本周材料。\n"
-            "3. 使用 Claude 时，在 Claude 新建 Project，将文本粘贴到项目指令，再把同样的资料上传到项目知识库。\n"
-            "4. 在项目中发送备课指令，确认周次、语言和范围后开始上课。\n"
+            "这个包只需要下载一次，用来配置你的 Project。之后每一周的课，都由你的 AI 根据你自己上传的课件来备。\n\n"
+            "1. 解压 ZIP。在 ChatGPT 或 Claude 新建一个 Project，把 `01_项目指令.txt` 的内容粘贴到项目指令（Instructions）。\n"
+            "2. 把这些文件放进 Project：`02_WORKFLOW.md`、`06_教学方法/` 里的 5 份、`09_公式表`。\n"
+            "3. 每一周，再上传你自己从 Moodle 下载的 syllabus 和本周 slides。\n"
+            "4. 发送备课指令（网站 Pro 页可以生成）。AI 会按教学方法核对范围，写出这一周的 TEACHER.md 和练习。\n"
+            "5. 新开对话，按 `04_范围核对.md` 和 `05_正确性复查.md` 自查，把结果贴回备课对话让 AI 修改，然后说「开始上课」。\n"
         ),
         "en": (
-            "1. Extract the ZIP and open the project instructions text file.\n"
-            "2. In ChatGPT, create a Project, paste the text into its project instructions, and upload the kit's study documents and the materials you want to use this week.\n"
-            "3. In Claude, create a Project, paste the text into its project instructions, and upload the same documents to its project knowledge.\n"
-            "4. Send the preparation prompt in the Project. Confirm the week, language and scope before starting the lesson.\n"
+            "Download this kit once to set up your Project. Every week after that, your AI prepares the lesson from the course files you upload yourself.\n\n"
+            "1. Extract the ZIP. Create a Project in ChatGPT or Claude and paste `01_project-instructions.txt` into its instructions.\n"
+            "2. Add these files to the Project: `02_WORKFLOW.md`, the five files in `06_methods/` and the `09_formula-sheet`.\n"
+            "3. Each week, also upload the syllabus and this week's slides you downloaded from Moodle.\n"
+            "4. Send the preparation prompt (the Pro page on the website builds it). The AI follows the teaching method to check scope and write that week's TEACHER.md and practice.\n"
+            "5. In a new chat, self-check with `04_coverage.md` and `05_correctness.md`, paste the results back so the AI can revise, then say \"start the lesson\".\n"
         ),
     }
     contents = {
