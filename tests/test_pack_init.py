@@ -23,9 +23,9 @@ class PackInitTest(TemporaryTestCase):
                 self.assertEqual((manifest["id"], manifest["version"]), (cid, kit["version"]))
                 self.assertEqual(datetime.fromisoformat(manifest["imported_at"]).utcoffset(), timedelta(0))
                 self.assertEqual(manifest["pending"], [
-                    {"source": "common/TEACHING_SKILL.md", "name": "09_TEACHING_SKILL.md", "max": "pedagogy"},
-                    {"source": "common/example-dialogues.md", "name": "10_示范对话.md", "max": "pedagogy"},
-                    {"source": "common/style-tests.md", "name": "11_教学风格测试.md", "max": "pedagogy"},
+                    {"source": "common/TEACHING_SKILL.md", "name": "11_TEACHING_SKILL.md", "max": "pedagogy"},
+                    {"source": "common/example-dialogues.md", "name": "12_示范对话.md", "max": "pedagogy"},
+                    {"source": "common/style-tests.md", "name": "13_教学风格测试.md", "max": "pedagogy"},
                 ])
 
                 zip_path = next(item["path"] for item in release["kits"]
@@ -35,7 +35,7 @@ class PackInitTest(TemporaryTestCase):
                     expected = {}
                     for member in archive.namelist():
                         name = member[len(prefix):]
-                        if name == "06_教学方法.md":
+                        if name.startswith("06_教学方法/"):
                             expected[f"pedagogy/{name}"] = archive.read(member)
                         elif name.startswith(("07_", "08_", "09_公式表_", "10_章节笔记/")):
                             expected[f"inputs/reference/{name}"] = archive.read(member)
@@ -45,7 +45,7 @@ class PackInitTest(TemporaryTestCase):
                 self.assertEqual(manifest["files"], {name: {"sha256": hashlib.sha256(data).hexdigest()}
                                                      for name, data in copied.items()})
                 guide = (workspace / "pedagogy.md").read_text(encoding="utf-8")
-                self.assertIn("- `pedagogy/06_教学方法.md`", guide)
+                self.assertIn("- `pedagogy/06_教学方法/讲法总纲.md`", guide)
                 self.assertTrue(guide.endswith("## 我自己的补充 / My additions\n"))
 
                 scope = json.loads((workspace / "scope.json").read_bytes())

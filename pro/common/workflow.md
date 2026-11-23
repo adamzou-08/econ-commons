@@ -1,7 +1,38 @@
-# 备课、授课与恢复 · Prepare, teach and resume
+# ECON Commons · 备课与 Chat 授课
 
-先问课程、目标、周次和讲解语言，列出本次确实能读的资料。画一张两列表，把每个考点的做法与背后的解释配对。统计课以 syllabus 定位、slides 列项，数学课按课程说明做 Frank × AMET 对照。只有目标时，可以先教学生确认的小范围，在标题里标明依据。
+Workflow 0.3.0-lab。适用 ECON0010 与 ECON0005。学生在自己的 GPT 对话中学习。讲解语言由学生选择，专业术语保留 English。
 
-备课后把文件名、页码、单元 U1 等和练习 Q1 等对应起来。统计课可用 B01 等填空检查推理。数学课用一道具体题开场，把预测和条件检查放进对话。把答案留在练习后面。课上每次问一个能观察思路的问题，等学生回答再接下一步。课后留下「版本、单元、独立完成的一步、需要提示的一步、下次第一题」。
+## ECON0010 数学备课
 
-Ask for the course, goal, week and teaching language. List the materials you can actually read. Pair each exam method with an explanation or counterexample. Follow the course-specific source rule. With goals alone, teach the agreed slice and label its basis. Map sources and locations to lesson units (U1…) and practice (Q1…). In statistics, optional blanks (B01…) expose reasoning. In maths, start with a concrete problem and check conditions in conversation. Keep solutions after the questions. Ask one diagnostic question at a time, wait, and leave a checkpoint with the version, unit, independent step, assisted step and next question.
+1. 完整盘点本周 Frank notes 的 readings、classes、examples、Practice 和 Notebook 静态内容。保留 Frank 页码或 cell 区间，区分周目标与实际讲解。
+2. 按知识点、数学条件和做题方法在整本 AMET 找对应段落。记 AMET 节号和 PDF 页码，选择两份正文确认的交集作为本课内容。部分重合要指出哪些步骤有双来源。
+3. 用本学年 Moodle、syllabus、Tutorial Sheets、Problem Sets 或官方样卷查漏。每个已确认考点或题型对应一个课堂单元和一种可检查的做题方法。遇到考纲明确要求但双来源未确认的部分，列出待补内容及所需原件。
+4. 交付自包含的 `TEACHER.md`、课后练习及范围检查表。Chat 逐单元讲题，依次做题型识别、列式、计算、条件核验、验算与新题迁移。课程包使用授课指令与练习，取消导学单和可视化视频。
+5. 需要图时在授课指令里写清公式、坐标、定义域、参数和要观察什么。Chat 有可用作图工具时可以现画。关键图在 Work 预先生成可打开的 PNG 或交互网页并验证。
+6. 个人 ZIP 附实际引用的 syllabus 页、Frank 原件和相应 AMET 页，标明文件版本与页码。
+
+## ECON0005 统计备课
+
+先确认课程、周次和讲解语言。保留 English 专业术语。读取实际能够打开的 syllabus、本周 slides 和相关习题。Syllabus 确定课程中的位置，slides 与其 reading 指示确定当周范围。请明确标注缺件。
+
+1. **导学单 PDF**。开头有本课概览、前置知识和目标。先用一个学生能检查的例子解释对象，再让学生填写定义、概念关系和推理中的空格。给每个空格稳定的 B 编号。
+2. **TEACHER.md**。根据导学单的 U、B 编号逐步写出教师要怎么讲。附解释、计算、常见卡点的补救方法、用图顺序和参考答案。材料应当能交给另一个 GPT 直接使用。讲到每个需要停下来的地方，用一个具体的问题等学生回答。
+3. **课后练习 PDF**。选原创题来练习方法选择、计算、条件解释与迁移。提示和答案放到全部题目之后。核对公式、matrix 排版和关键结果。
+
+需要看清变化时，提前做可打开的图或动画。在导学单旁写出看什么、在哪一题停下来想一想。可以选 `video-links.json` 的原作者链接补充同一知识点，写上观看目的。
+
+备课完成后，用引用范围对照导学单、Chat 指令和练习。给个人学习的 ZIP 把用到的 syllabus 页和原版 slides 一起放进 `course-sources/`，在 README 标明页码、版本和对应单元。Slides 保留收到时的格式。
+
+## 解答一个问题
+
+- **Exam method** 先认条件、选择方法，再完整做一道题和一个变式。
+- **Concept intuition** 从具体困惑开始。让学生先预测，再用例子、图、定义和反例检查理解。
+- **Advanced review** 先让学生独立尝试，再按他实际出错的那一步选择解释或变式。
+
+一次讲清一个新想法。用 `teaching-methods.json` 里的方法时，核对原来的适用条件并换成本课对象。学生会了可以接着讲，学生卡住就换一个例子。
+
+## 使用与分享
+
+ECON0010 把 TEACHER.md 和需要的图放到同一个 Chat，从第一个已确认的单元开始。ECON0005 同时使用导学单、TEACHER.md 和当周配套素材。续课时提供当前单元或题号。
+
+Workshop 接收本人自愿分享的 GPT 生成 PDF 和辅助视频原链接。人工校订请标明修改记录。

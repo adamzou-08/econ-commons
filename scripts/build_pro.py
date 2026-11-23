@@ -73,7 +73,35 @@ def readme(course, lang):
             "4. Send the preparation prompt in the Project. Confirm the week, language and scope before starting the lesson.\n"
         ),
     }
-    return f"# {course['code']} Pro\n\n{steps[lang]}".encode("utf-8")
+    contents = {
+        "zh": (
+            "## 包里有什么\n\n"
+            "- `01_项目指令.txt`：粘贴到 Project instructions。\n"
+            "- `02_WORKFLOW.md`：备课和上课的流程。\n"
+            "- `03_备课.md`、`04_范围核对.md`、`05_正确性复查.md`：让 AI 备新的一周，再在新对话里自查范围和正确性。\n"
+            "- `06_教学方法/`：讲法总纲、讲解要求、常见困惑与补救、教学案例、视频链接。\n"
+            "- `07_课程说明与原创例子.md`、`08_主题导航.md`。\n"
+            "- `09_公式表`：每条公式带适用条件和出处。\n"
+            "- `10_章节笔记/`：已核对的章节笔记，需要时再上传。\n"
+            "- `manifest.json`：版本和每个文件的 SHA-256。\n\n"
+            "课程原件（syllabus、slides 等）不在包里，请自己从 Moodle 下载，只在自己的 Project 里使用。\n"
+            "先上传 01–06 和公式表；文件太多时 AI 可能读不全，章节笔记按需再加。\n"
+        ),
+        "en": (
+            "## What's inside\n\n"
+            "- `01_project-instructions.txt`: paste into the Project instructions.\n"
+            "- `02_WORKFLOW.md`: how preparation and lessons work.\n"
+            "- `03_prepare.md`, `04_coverage.md`, `05_correctness.md`: have the AI prepare a new week, then self-check scope and correctness in a fresh chat.\n"
+            "- `06_methods/`: teaching approach, explanation rules, common confusions, teaching cases, video links.\n"
+            "- `07_course-note.md`, `08_topics.md`.\n"
+            "- `09_formula-sheet`: every formula with its conditions and source.\n"
+            "- `10_chapter-notes/`: checked chapter notes; add them when needed.\n"
+            "- `manifest.json`: version and the SHA-256 of every file.\n\n"
+            "Course files (syllabus, slides) are not included. Download them yourself from Moodle and use them only in your own Project.\n"
+            "The teaching notes are written in Chinese with English terms; your AI reads them fine, so ask it to teach in English.\n"
+        ),
+    }
+    return f"# {course['code']} Pro\n\n{steps[lang]}\n{contents[lang]}".encode("utf-8")
 
 
 def instructions(course, lang):

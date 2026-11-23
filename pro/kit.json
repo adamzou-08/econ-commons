@@ -208,24 +208,83 @@
       "status": "ready"
     },
     {
-      "course": "common",
-      "generate": "instructions",
+      "course": "econ0005",
       "language": "zh",
       "names": {
         "en": "01_project-instructions.txt",
         "zh": "01_项目指令.txt"
       },
       "purpose": {
-        "en": "Provide course tutor instructions to paste into a Project.",
-        "zh": "提供可粘贴到项目的课程助教指令。"
+        "en": "Paste into your ChatGPT or Claude Project instructions.",
+        "zh": "粘贴到 ChatGPT 或 Claude 的 Project instructions。"
       },
       "site": {
         "asset": "instructions.txt",
         "en": "Project instructions",
         "kind": "instructions",
-        "zh": "项目指令"
+        "zh": "项目指令（粘贴到 Project）"
       },
-      "source": "kit.json",
+      "source": "courses/econ0005/instructions.zh.txt",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "en",
+      "names": {
+        "en": "01_project-instructions.txt",
+        "zh": "01_项目指令.txt"
+      },
+      "purpose": {
+        "en": "Paste into your ChatGPT or Claude Project instructions.",
+        "zh": "粘贴到 ChatGPT 或 Claude 的 Project instructions。"
+      },
+      "site": {
+        "asset": "instructions-en.txt",
+        "en": "Project instructions",
+        "kind": "instructions",
+        "zh": "项目指令（粘贴到 Project）"
+      },
+      "source": "courses/econ0005/instructions.en.txt",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "zh",
+      "names": {
+        "en": "01_project-instructions.txt",
+        "zh": "01_项目指令.txt"
+      },
+      "purpose": {
+        "en": "Paste into your ChatGPT or Claude Project instructions.",
+        "zh": "粘贴到 ChatGPT 或 Claude 的 Project instructions。"
+      },
+      "site": {
+        "asset": "instructions.txt",
+        "en": "Project instructions",
+        "kind": "instructions",
+        "zh": "项目指令（粘贴到 Project）"
+      },
+      "source": "courses/econ0010/instructions.zh.txt",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "en",
+      "names": {
+        "en": "01_project-instructions.txt",
+        "zh": "01_项目指令.txt"
+      },
+      "purpose": {
+        "en": "Paste into your ChatGPT or Claude Project instructions.",
+        "zh": "粘贴到 ChatGPT 或 Claude 的 Project instructions。"
+      },
+      "site": {
+        "asset": "instructions-en.txt",
+        "en": "Project instructions",
+        "kind": "instructions",
+        "zh": "项目指令（粘贴到 Project）"
+      },
+      "source": "courses/econ0010/instructions.en.txt",
       "status": "ready"
     },
     {
@@ -245,27 +304,6 @@
         "en": "Start here",
         "kind": "readme",
         "zh": "先读我"
-      },
-      "source": "kit.json",
-      "status": "ready"
-    },
-    {
-      "course": "common",
-      "generate": "instructions",
-      "language": "en",
-      "names": {
-        "en": "01_project-instructions.txt",
-        "zh": "01_项目指令.txt"
-      },
-      "purpose": {
-        "en": "Provide course tutor instructions to paste into a Project.",
-        "zh": "提供可粘贴到项目的课程助教指令。"
-      },
-      "site": {
-        "asset": "instructions-en.txt",
-        "en": "Project instructions",
-        "kind": "instructions",
-        "zh": "项目指令"
       },
       "source": "kit.json",
       "status": "ready"
@@ -355,20 +393,146 @@
       "language": "both",
       "max": "pedagogy",
       "names": {
-        "en": "06_teaching-method.md",
-        "zh": "06_教学方法.md"
+        "en": "06_methods/teaching-approach.md",
+        "zh": "06_教学方法/讲法总纲.md"
       },
       "purpose": {
-        "en": "Provide the existing example of a teaching approach.",
-        "zh": "提供已有的教学方法示例。"
+        "en": "The maintainer's teaching method: Teaching approach (Chinese with English terms).",
+        "zh": "维护者的教学方法：讲法总纲。"
       },
       "site": {
-        "asset": "method.md",
-        "en": "Teaching method",
-        "kind": "method",
-        "zh": "教学方法"
+        "asset": "methods/teaching-approach.md",
+        "en": "Teaching approach",
+        "kind": "method-doc",
+        "zh": "讲法总纲"
       },
-      "source": "common/method.md",
+      "source": "pedagogy/teaching-approach.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "max": "pedagogy",
+      "names": {
+        "en": "06_methods/explanation-rules.md",
+        "zh": "06_教学方法/讲解要求.md"
+      },
+      "purpose": {
+        "en": "The maintainer's teaching method: Explanation rules (Chinese with English terms).",
+        "zh": "维护者的教学方法：讲解要求。"
+      },
+      "site": {
+        "asset": "methods/explanation-rules.md",
+        "en": "Explanation rules",
+        "kind": "method-doc",
+        "zh": "讲解要求"
+      },
+      "source": "pedagogy/explanation-rules.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "max": "pedagogy",
+      "names": {
+        "en": "06_methods/common-confusions.md",
+        "zh": "06_教学方法/常见困惑与补救.md"
+      },
+      "purpose": {
+        "en": "The maintainer's teaching method: Common confusions (Chinese with English terms).",
+        "zh": "维护者的教学方法：常见困惑与补救。"
+      },
+      "site": {
+        "asset": "methods/common-confusions.md",
+        "en": "Common confusions",
+        "kind": "method-doc",
+        "zh": "常见困惑与补救"
+      },
+      "source": "pedagogy/common-confusions.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "max": "pedagogy",
+      "names": {
+        "en": "06_methods/teaching-cases.md",
+        "zh": "06_教学方法/教学案例.md"
+      },
+      "purpose": {
+        "en": "Teaching cases: student gaps, teaching order, original examples and limits.",
+        "zh": "教学案例：学生卡点、讲解顺序、原创例子与使用边界。"
+      },
+      "site": {
+        "asset": "methods/teaching-cases.md",
+        "en": "Teaching cases",
+        "kind": "method-doc",
+        "zh": "教学案例"
+      },
+      "source": "courses/econ0005/teaching-cases.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "max": "pedagogy",
+      "names": {
+        "en": "06_methods/video-links.md",
+        "zh": "06_教学方法/视频链接.md"
+      },
+      "purpose": {
+        "en": "Creator videos by topic, each with a viewing goal.",
+        "zh": "按知识点整理的原作者视频，写明观看目的。"
+      },
+      "site": {
+        "asset": "methods/video-links.md",
+        "en": "Video links",
+        "kind": "method-doc",
+        "zh": "视频链接"
+      },
+      "source": "courses/econ0005/video-links.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "max": "pedagogy",
+      "names": {
+        "en": "06_methods/teaching-cases.md",
+        "zh": "06_教学方法/教学案例.md"
+      },
+      "purpose": {
+        "en": "Teaching cases: student gaps, teaching order, original examples and limits.",
+        "zh": "教学案例：学生卡点、讲解顺序、原创例子与使用边界。"
+      },
+      "site": {
+        "asset": "methods/teaching-cases.md",
+        "en": "Teaching cases",
+        "kind": "method-doc",
+        "zh": "教学案例"
+      },
+      "source": "courses/econ0010/teaching-cases.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "max": "pedagogy",
+      "names": {
+        "en": "06_methods/video-links.md",
+        "zh": "06_教学方法/视频链接.md"
+      },
+      "purpose": {
+        "en": "Creator videos by topic, each with a viewing goal.",
+        "zh": "按知识点整理的原作者视频，写明观看目的。"
+      },
+      "site": {
+        "asset": "methods/video-links.md",
+        "en": "Video links",
+        "kind": "method-doc",
+        "zh": "视频链接"
+      },
+      "source": "courses/econ0010/video-links.md",
       "status": "ready"
     },
     {
@@ -986,8 +1150,8 @@
       "language": "both",
       "max": "pedagogy",
       "names": {
-        "en": "09_TEACHING_SKILL.md",
-        "zh": "09_TEACHING_SKILL.md"
+        "en": "11_TEACHING_SKILL.md",
+        "zh": "11_TEACHING_SKILL.md"
       },
       "purpose": {
         "en": "Await the core teaching protocol from the maintainer.",
@@ -1001,8 +1165,8 @@
       "language": "both",
       "max": "pedagogy",
       "names": {
-        "en": "10_example-dialogues.md",
-        "zh": "10_示范对话.md"
+        "en": "12_example-dialogues.md",
+        "zh": "12_示范对话.md"
       },
       "purpose": {
         "en": "Await example teaching dialogues from the maintainer.",
@@ -1016,8 +1180,8 @@
       "language": "both",
       "max": "pedagogy",
       "names": {
-        "en": "11_teaching-style-tests.md",
-        "zh": "11_教学风格测试.md"
+        "en": "13_teaching-style-tests.md",
+        "zh": "13_教学风格测试.md"
       },
       "purpose": {
         "en": "Await teaching style tests from the maintainer.",
