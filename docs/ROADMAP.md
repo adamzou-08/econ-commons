@@ -6,7 +6,9 @@
 
 ```
 tutormax/           Max 命令行（python3 -m tutormax ...），只用标准库
-  agents/           审查角色的唯一源文件，同步到 .claude/agents/ 和 Codex 端
+  agents/           审查角色的唯一源文件
+  skills/           skills 的唯一源文件（SKILL.md）
+  hooks.json        抽象 hook 表；`tutormax sync` 生成 .claude/ 与 Codex 端的配置
 pro/                Pro 资源包源文件 + kit.json 打包白名单
 scripts/            维护者工具：build_pro.py、privacy_check.py、verify.py
 examples/           原创示例课（不含任何课程原件）
@@ -17,16 +19,28 @@ tests/              单元测试与门禁测试
 
 学生的课程工作区放在 `local/`（Git 忽略），备份用 `tutormax backup`，或推到学生自己的**私有**仓库。
 
+## AI 接入分层（2026-11-23 维护者认可）
+
+Claude Code 和 Codex 都支持 skills（`SKILL.md`）、子代理和 hooks。Max 用同一套源文件，由 `tutormax sync` 生成两边的配置。
+
+| 层 | 放什么 | 原则 |
+| --- | --- | --- |
+| `tutormax` 命令行 | 拦截缺项 / 错项 / 待审、打包、备份、doctor | 硬规则只写在这里，与用哪个 AI 无关 |
+| Skills | 每个阶段怎么做：建课程与范围、教学风格提炼、备课、审查、导出 | 流程知识；Pro 的教学方法本身也是一个 skill，Max 能为自己的课提炼出新的 skill |
+| 审查角色（子代理） | coverage-check、math-check，之后 style-test | 独立上下文，只读 |
+| Hooks | 开工时跑 doctor 给 AI 当上下文；提交 / 推送前跑隐私检查 | 只做护栏；逻辑在 `tutormax hook …`，工具配置只是薄接线 |
+| 插件（以后） | 把 skills、角色、hooks 打包成 Claude Code / Codex 插件，从本仓库的插件市场一条命令安装 | Max 0.1 先用项目级配置（clone 后在仓库里打开即加载） |
+
 ## 里程碑
 
 | # | 里程碑 | 内容 | 任务 |
 | --- | --- | --- | --- |
 | 0 | 搭仓库 | 导入 demo、MIT、.gitignore、隐私检查、CI | ✅ |
-| 1 | Max 0.1 骨架 | `tutormax` 包；`doctor`；审查角色单一来源并同步到 Claude Code 与 Codex；备份与恢复；安装指南初稿 | T-01 → T-03、T-04 |
+| 1 | Max 0.1 骨架 | `tutormax` 包 ✅；skills / 审查角色 / hooks 单一来源并同步到 Claude Code 与 Codex；`doctor`；备份与恢复；安装指南初稿 | T-01 ✅ → T-03、T-04 |
 | 2 | Pro 1.0 | `kit.json` 白名单 + manifest/SHA-256 + 可复现构建 + tag 触发 Release；完整公式表与章节笔记（Claude 导入）；`TEACHING_SKILL.md` 与示范对话（**等内容闸门**）；维护者用自己一周的课件在 ChatGPT 和 Claude 各试一节；网站 Pro 下载改指向 Release | T-02 + Claude |
 | 3 | Max 0.1 验收 | 两个审查角色在 Claude Code 与 Codex 真实分派；缺项、错项、待审一律拦截；示例课从安装跑到导出 Lite ZIP；不会编程的同学在 Mac、Windows 各装一次 | Claude + 同学 |
 | 4 | Max 0.2 | Pedagogy Condensation 模块（资料 → 逐段笔记 → 教学动作 → 教学协议 + 示范对话 → 模拟学生测试）；可选模块 math（SymPy）、animation（Manim）；届时引入 `uv.lock` | 待定 |
-| 5 | 公开 | 发布前审计；仓库改为 Public；网站 Max 页换成真实安装指引 | 维护者决定 |
+| 5 | 公开 | 发布前审计；仓库改为 Public；skills / 角色 / hooks 打包成插件并上架本仓库的插件市场；网站 Max 页换成真实安装指引 | 维护者决定 |
 
 ## 内容闸门
 
