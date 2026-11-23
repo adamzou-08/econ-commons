@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "course": "Demo · Conditional probability",
+  "language": "zh / English",
+  "author_session": "original-demo-author",
+  "confirmed": true,
+  "sources": [
+    {"id":"outline","kind":"syllabus","file":"outline.md"},
+    {"id":"slides","kind":"slides","file":"slides.md"}
+  ],
+  "targets": [
+    {"id":"T1","label":"Condition on a nonempty event by restricting the sample space","refs":[{"source":"outline","at":"§1"},{"source":"slides","at":"Slide 1"}]},
+    {"id":"T2","label":"Identify when elementary conditional probability is undefined","refs":[{"source":"outline","at":"§2"},{"source":"slides","at":"Slide 2"}]}
+  ]
+}

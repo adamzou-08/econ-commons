@@ -1,0 +1,25 @@
+# build output (rebuilt from source)
+/build/
+/dist/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# private course workspaces and personal data never enter this repo
+/local/
+/workspaces/
+*.backup.zip
+
+# course originals stay on the student's own machine (privacy_check also blocks them)
+*.pdf
+*.ppt
+*.pptx
+*.key
+*.doc
+*.docx
+
+# environments and local settings
+.venv/
+.env*
+.DS_Store
+.claude/settings.local.json
