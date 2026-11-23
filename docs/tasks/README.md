@@ -9,5 +9,5 @@
 | [T-03](T-03.md) | AI 接入层：skills / 审查角色 / hooks 单一来源与 sync、`doctor`、安装指南初稿 | T-01 | ✅ 已合并 |
 | [T-04](T-04.md) | 私人工作区备份与恢复 | T-01 | ✅ 已合并 |
 | [T-05](T-05.md) | Max 两条起步路线：`init --from-pack`、共用包标记、ZIP 安装支持（sol） | T-01 | ✅ 已合并 |
-| [T-07](T-07.md) | 引导引擎：`next`、`confirm-scope`、首次 / 续做提示（astra） | T-05 | 进行中（GPT） |
+| [T-07](T-07.md) | 引导引擎：`next`、`confirm-scope`、首次 / 续做提示（astra） | T-05 | ✅ 已合并 |
 | [T-08](T-08.md) | Pro 正式版：版本闸门、网站预构建 ZIP、对接检查（sol） | T-02 | ✅ 已合并 |
