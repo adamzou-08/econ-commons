@@ -9,6 +9,7 @@ __pycache__/
 /local/
 /workspaces/
 *.backup.zip
+*-backup-*.zip
 
 # course originals stay on the student's own machine (privacy_check also blocks them)
 *.pdf

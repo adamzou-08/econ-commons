@@ -1,19 +1,48 @@
-"""A small local Max demo: initialise, request reviews, verify and pack a lesson."""
+"""管理和备份本地 Max 工作区 / Manage and back up local Max workspaces."""
 import argparse
 import sys
 from pathlib import Path
 
 from . import __version__
+from .backup import backup_workspace, list_backups, restore_workspace
 from .pack import pack
 from .portable import json_bytes
 from .review import ROLES, review_request, verify
 from .workspace import demo, init, lesson
 
 
+def run_backup(args):
+    destination = args.to if args.to is not None else Path.home() / "EconCommonsBackups"
+    if args.list:
+        if args.workspace is not None or args.include_exports:
+            raise ValueError("--list 只需指定备份位置 / Use --list with just the optional --to directory")
+        backups, failures = list_backups(destination)
+        for created, path, size, count in backups:
+            print(f"{created:%Y-%m-%d %H:%M:%S} UTC | {size} 字节 / bytes | {count} 个文件 / files | {path}")
+        for path, exc in failures:
+            print(f"无法列出备份 / Could not list backup {path} ({exc})", file=sys.stderr)
+        if not backups and not failures:
+            print(f"还没有备份 / No backups in {destination}")
+        return int(bool(failures))
+
+    if args.workspace is None:
+        raise ValueError("请指定工作区目录 / Give the workspace directory to back up")
+    path = backup_workspace(args.workspace, destination, args.include_exports)
+    print(f"备份位置 / Backup location  {path}")
+    print(f"大小 / Size  {path.stat().st_size} 字节 / bytes")
+    print("建议在云盘再存一份。 / Keep another copy in your cloud drive.")
+    return 0
+
+
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser(prog="tutormax", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
-    sub = parser.add_subparsers(dest="action", required=True)
+    sub = parser.add_subparsers(dest="action", required=True,
+                                metavar="({init,demo,request,check,pack} | {backup,restore})")
     create = sub.add_parser("init")
     create.add_argument("workspace", type=Path)
     create.add_argument("--course", required=True)
@@ -24,6 +53,15 @@ def main():
         cmd.add_argument("workspace", type=Path)
         if name == "request":
             cmd.add_argument("role", choices=ROLES)
+    backup = sub.add_parser("backup", help="创建或列出备份 / Create or list backups")
+    backup.add_argument("workspace", type=Path, nargs="?", help="工作区目录 / Workspace directory")
+    backup.add_argument("--to", type=Path, metavar="DIR", help="备份目录 / Backup directory")
+    backup.add_argument("--include-exports", action="store_true", help="包含导出的课程包 / Include exported lessons")
+    backup.add_argument("--list", action="store_true", help="列出已有备份 / List existing backups")
+    restore = sub.add_parser("restore", help="恢复工作区 / Restore a workspace")
+    restore.add_argument("zip", type=Path, help="备份 ZIP / Backup ZIP")
+    restore.add_argument("target", type=Path, help="恢复目录 / Restore directory")
+    restore.add_argument("--force", action="store_true", help="改名保留原目录 / Keep the original under a new name")
     args = parser.parse_args()
     try:
         if args.action == "init":
@@ -38,9 +76,18 @@ def main():
             bundle = lesson(args.workspace)
             verify(args.workspace, bundle)
             print(f"PASS {bundle['basis']} {bundle['snapshot']}")
-        else:
+        elif args.action == "pack":
             print(pack(args.workspace))
+        elif args.action == "backup":
+            return run_backup(args)
+        elif args.action == "restore":
+            previous = restore_workspace(args.zip, args.target, args.force)
+            print(f"工作区已恢复 / Workspace restored to  {args.target}")
+            if previous is not None:
+                print(f"原目录已保留 / Original kept at  {previous}")
+            print(f'接下来运行 / Next run  python3 -m tutormax doctor --workspace "{args.target}"')
     except (ValueError, OSError) as exc:
-        print(f"BLOCKED: {exc}", file=sys.stderr)
+        prefix = "操作未完成 / BLOCKED:" if args.action in ("backup", "restore") else "BLOCKED:"
+        print(f"{prefix} {exc}", file=sys.stderr)
         return 1
     return 0
