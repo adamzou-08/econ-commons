@@ -9,7 +9,7 @@ from .workspace import demand
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ("max-new-course", "max-review")
+SKILLS = ("max-start", "max-continue", "max-review")
 
 
 def role_source(root, role):

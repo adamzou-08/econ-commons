@@ -47,7 +47,7 @@ class SyncTest(TemporaryTestCase):
         copy_max_sources(self.temp)
         self.assertEqual(cli("sync", cwd=self.temp).returncode, 0)
         old = self.temp / ".claude/skills/max-review/SKILL.md"
-        missing = self.temp / ".agents/skills/max-new-course/SKILL.md"
+        missing = self.temp / ".agents/skills/max-start/SKILL.md"
         old.write_bytes(b"stale\n")
         missing.unlink()
         mtime = old.stat().st_mtime_ns
