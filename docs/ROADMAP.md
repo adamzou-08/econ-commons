@@ -23,7 +23,7 @@ tests/              单元测试与门禁测试
 | --- | --- | --- | --- |
 | 0 | 搭仓库 | 导入 demo、MIT、.gitignore、隐私检查、CI | ✅ |
 | 1 | Max 0.1 骨架 | `tutormax` 包；`doctor`；审查角色单一来源并同步到 Claude Code 与 Codex；备份与恢复；安装指南初稿 | T-01 → T-03、T-04 |
-| 2 | Pro 1.0 | `kit.json` 白名单 + manifest/SHA-256 + 可复现构建 + tag 触发 Release；完整公式表（Claude 导入）；`TEACHING_SKILL.md` 与示范对话（**等内容闸门**）；维护者用自己一周的课件在 ChatGPT 和 Claude 各试一节；网站 Pro 下载改指向 Release | T-02 + Claude |
+| 2 | Pro 1.0 | `kit.json` 白名单 + manifest/SHA-256 + 可复现构建 + tag 触发 Release；完整公式表与章节笔记（Claude 导入）；`TEACHING_SKILL.md` 与示范对话（**等内容闸门**）；维护者用自己一周的课件在 ChatGPT 和 Claude 各试一节；网站 Pro 下载改指向 Release | T-02 + Claude |
 | 3 | Max 0.1 验收 | 两个审查角色在 Claude Code 与 Codex 真实分派；缺项、错项、待审一律拦截；示例课从安装跑到导出 Lite ZIP；不会编程的同学在 Mac、Windows 各装一次 | Claude + 同学 |
 | 4 | Max 0.2 | Pedagogy Condensation 模块（资料 → 逐段笔记 → 教学动作 → 教学协议 + 示范对话 → 模拟学生测试）；可选模块 math（SymPy）、animation（Manim）；届时引入 `uv.lock` | 待定 |
 | 5 | 公开 | 发布前审计；仓库改为 Public；网站 Max 页换成真实安装指引 | 维护者决定 |
