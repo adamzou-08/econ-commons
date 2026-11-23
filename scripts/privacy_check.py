@@ -22,7 +22,7 @@ import fnmatch
 import re
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 DOC_EXTENSIONS = {".pdf", ".ppt", ".pptx", ".key", ".doc", ".docx"}
 MAX_BYTES = 2 * 1024 * 1024
@@ -62,29 +62,42 @@ def load_allow(root: Path) -> list[str]:
     return globs
 
 
+def file_problems(relative: str, size: int, allow: list[str]) -> list[str]:
+    problems = []
+    suffix = PurePosixPath(relative).suffix
+    allowed = any(fnmatch.fnmatch(relative, g) for g in allow)
+    if suffix.lower() in DOC_EXTENSIONS and not allowed:
+        problems.append(f"{relative}: course document type {suffix} (students download originals themselves)")
+    if size > MAX_BYTES and not allowed:
+        problems.append(f"{relative}: larger than 2 MB")
+    return problems
+
+
+def text_problems(relative: str, text: str) -> list[str]:
+    problems = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        for label, rx in TEXT_RULES:
+            if rx.search(line):
+                problems.append(f"{relative}:{lineno}: {label}")
+        for m in EMAIL.finditer(line):
+            if not EMAIL_OK.search(m.group(0)):
+                problems.append(f"{relative}:{lineno}: e-mail address")
+    return problems
+
+
 def check(root: Path) -> list[str]:
     allow = load_allow(root)
     problems = []
     for path in sorted(tracked_files(root)):
         rel = path.relative_to(root).as_posix()
-        allowed = any(fnmatch.fnmatch(rel, g) for g in allow)
-        if path.suffix.lower() in DOC_EXTENSIONS and not allowed:
-            problems.append(f"{rel}: course document type {path.suffix} (students download originals themselves)")
-        if path.stat().st_size > MAX_BYTES and not allowed:
-            problems.append(f"{rel}: larger than 2 MB")
+        problems.extend(file_problems(rel, path.stat().st_size, allow))
         if path.resolve() == SELF:
             continue
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        for lineno, line in enumerate(text.splitlines(), 1):
-            for label, rx in TEXT_RULES:
-                if rx.search(line):
-                    problems.append(f"{rel}:{lineno}: {label}")
-            for m in EMAIL.finditer(line):
-                if not EMAIL_OK.search(m.group(0)):
-                    problems.append(f"{rel}:{lineno}: e-mail address")
+        problems.extend(text_problems(rel, text))
     return problems
 
 

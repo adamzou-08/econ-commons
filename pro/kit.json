@@ -1,0 +1,518 @@
+{
+  "courses": {
+    "econ0005": {
+      "code": "ECON0005",
+      "short": "e05",
+      "title": "Statistics for Economics",
+      "topics": [
+        {
+          "en": "Counting",
+          "slug": "counting",
+          "zh": "计数"
+        },
+        {
+          "en": "Sample spaces and probability axioms",
+          "slug": "probability-axioms",
+          "zh": "样本空间与概率公理"
+        },
+        {
+          "en": "Conditional probability",
+          "slug": "conditional-probability",
+          "zh": "条件概率"
+        },
+        {
+          "en": "Bayes’ theorem",
+          "slug": "bayes-theorem",
+          "zh": "Bayes 定理"
+        },
+        {
+          "en": "Independence",
+          "slug": "independence",
+          "zh": "独立性"
+        },
+        {
+          "en": "Discrete random variables",
+          "slug": "discrete-random-variables",
+          "zh": "离散随机变量"
+        },
+        {
+          "en": "Continuous random variables",
+          "slug": "continuous-random-variables",
+          "zh": "连续随机变量"
+        },
+        {
+          "en": "Expectation and variance",
+          "slug": "expectation-variance",
+          "zh": "期望与方差"
+        },
+        {
+          "en": "Normal distribution",
+          "slug": "normal-distribution",
+          "zh": "正态分布"
+        },
+        {
+          "en": "Joint distributions and covariance",
+          "slug": "covariance",
+          "zh": "联合分布与协方差"
+        },
+        {
+          "en": "Sampling distributions",
+          "slug": "sampling-distributions",
+          "zh": "抽样分布"
+        },
+        {
+          "en": "Central Limit Theorem",
+          "slug": "central-limit-theorem",
+          "zh": "中心极限定理"
+        },
+        {
+          "en": "Sample variance and the chi-square distribution",
+          "slug": "sample-variance",
+          "zh": "样本方差与卡方分布"
+        }
+      ]
+    },
+    "econ0010": {
+      "code": "ECON0010",
+      "short": "e10",
+      "title": "Mathematics for Economics",
+      "topics": [
+        {
+          "en": "Sets, functions and notation",
+          "slug": "sets-functions",
+          "zh": "集合、函数与记号"
+        },
+        {
+          "en": "Vectors and matrices",
+          "slug": "vectors-matrices",
+          "zh": "向量与矩阵"
+        },
+        {
+          "en": "Linear systems",
+          "slug": "linear-systems",
+          "zh": "线性方程组"
+        },
+        {
+          "en": "Linear transformations",
+          "slug": "linear-transformations",
+          "zh": "线性变换"
+        },
+        {
+          "en": "Change of basis",
+          "slug": "change-of-basis",
+          "zh": "基变换"
+        },
+        {
+          "en": "Eigenvalues and eigenvectors",
+          "slug": "eigenvalues-eigenvectors",
+          "zh": "特征值与特征向量"
+        },
+        {
+          "en": "Diagonalisation and matrix powers",
+          "slug": "diagonalisation",
+          "zh": "对角化与矩阵幂"
+        },
+        {
+          "en": "Networks and adjacency matrices",
+          "slug": "networks",
+          "zh": "网络与邻接矩阵"
+        },
+        {
+          "en": "Orthogonal projection",
+          "slug": "projection",
+          "zh": "正交投影"
+        },
+        {
+          "en": "Derivatives and linear approximation",
+          "slug": "linear-approximation",
+          "zh": "导数与线性近似"
+        },
+        {
+          "en": "Taylor approximation",
+          "slug": "taylor-approximation",
+          "zh": "Taylor 近似"
+        },
+        {
+          "en": "Gradient and directional derivatives",
+          "slug": "gradient",
+          "zh": "梯度与方向导数"
+        },
+        {
+          "en": "Lagrange multipliers",
+          "slug": "lagrange",
+          "zh": "Lagrange 乘数法"
+        },
+        {
+          "en": "Implicit differentiation and the Jacobian",
+          "slug": "implicit-differentiation",
+          "zh": "隐函数求导与 Jacobian"
+        },
+        {
+          "en": "Comparative statics",
+          "slug": "comparative-statics",
+          "zh": "比较静态"
+        },
+        {
+          "en": "Envelope theorem",
+          "slug": "envelope-theorem",
+          "zh": "包络定理"
+        },
+        {
+          "en": "Difference equations",
+          "slug": "difference-equations",
+          "zh": "差分方程"
+        },
+        {
+          "en": "Differential equations",
+          "slug": "differential-equations",
+          "zh": "微分方程"
+        },
+        {
+          "en": "Stationary states and stability",
+          "slug": "stationary-state-stability",
+          "zh": "稳态与稳定性"
+        },
+        {
+          "en": "Phase plane",
+          "slug": "phase-plane",
+          "zh": "相平面"
+        },
+        {
+          "en": "Numerical solutions (Euler method)",
+          "slug": "numerical-methods",
+          "zh": "数值解（Euler 法）"
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "course": "common",
+      "generate": "readme",
+      "language": "zh",
+      "names": {
+        "en": "00_README.md",
+        "zh": "00_先读我.md"
+      },
+      "purpose": {
+        "en": "Explain how to set up ChatGPT and Claude Projects and upload the kit documents.",
+        "zh": "说明如何为 ChatGPT 和 Claude 配置项目及上传本包资料。"
+      },
+      "site": {
+        "asset": "readme.md",
+        "en": "Start here",
+        "kind": "readme",
+        "zh": "先读我"
+      },
+      "source": "kit.json",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "generate": "instructions",
+      "language": "zh",
+      "names": {
+        "en": "01_project-instructions.txt",
+        "zh": "01_项目指令.txt"
+      },
+      "purpose": {
+        "en": "Provide course tutor instructions to paste into a Project.",
+        "zh": "提供可粘贴到项目的课程助教指令。"
+      },
+      "site": {
+        "asset": "instructions.txt",
+        "en": "Project instructions",
+        "kind": "instructions",
+        "zh": "项目指令"
+      },
+      "source": "kit.json",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "generate": "readme",
+      "language": "en",
+      "names": {
+        "en": "00_README.md",
+        "zh": "00_先读我.md"
+      },
+      "purpose": {
+        "en": "Explain how to set up ChatGPT and Claude Projects and upload the kit documents.",
+        "zh": "说明如何为 ChatGPT 和 Claude 配置项目及上传本包资料。"
+      },
+      "site": {
+        "asset": "readme-en.md",
+        "en": "Start here",
+        "kind": "readme",
+        "zh": "先读我"
+      },
+      "source": "kit.json",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "generate": "instructions",
+      "language": "en",
+      "names": {
+        "en": "01_project-instructions.txt",
+        "zh": "01_项目指令.txt"
+      },
+      "purpose": {
+        "en": "Provide course tutor instructions to paste into a Project.",
+        "zh": "提供可粘贴到项目的课程助教指令。"
+      },
+      "site": {
+        "asset": "instructions-en.txt",
+        "en": "Project instructions",
+        "kind": "instructions",
+        "zh": "项目指令"
+      },
+      "source": "kit.json",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "names": {
+        "en": "02_WORKFLOW.md",
+        "zh": "02_WORKFLOW.md"
+      },
+      "purpose": {
+        "en": "Describe how to prepare, teach and resume a lesson.",
+        "zh": "说明备课、授课和恢复课程的流程。"
+      },
+      "site": {
+        "asset": "workflow.md",
+        "en": "Teaching workflow",
+        "kind": "doc",
+        "zh": "授课流程"
+      },
+      "source": "common/workflow.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "names": {
+        "en": "03_prepare.md",
+        "zh": "03_备课.md"
+      },
+      "purpose": {
+        "en": "Provide the prompt for inventorying materials and agreeing lesson scope.",
+        "zh": "提供盘点材料并确认授课范围的备课指令。"
+      },
+      "site": {
+        "asset": "prepare.md",
+        "en": "Prepare",
+        "kind": "prompt",
+        "zh": "备课"
+      },
+      "source": "common/prepare.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "names": {
+        "en": "04_coverage.md",
+        "zh": "04_范围核对.md"
+      },
+      "purpose": {
+        "en": "Provide the prompt for independently checking lesson and practice coverage.",
+        "zh": "提供独立核对授课和练习覆盖范围的指令。"
+      },
+      "site": {
+        "asset": "coverage.md",
+        "en": "Coverage check",
+        "kind": "prompt",
+        "zh": "范围核对"
+      },
+      "source": "common/coverage.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "names": {
+        "en": "05_correctness.md",
+        "zh": "05_正确性复查.md"
+      },
+      "purpose": {
+        "en": "Provide the prompt for independently solving problems and comparing results.",
+        "zh": "提供独立复算并比对结果的指令。"
+      },
+      "site": {
+        "asset": "correctness.md",
+        "en": "Correctness check",
+        "kind": "prompt",
+        "zh": "正确性复查"
+      },
+      "source": "common/correctness.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "names": {
+        "en": "06_teaching-method.md",
+        "zh": "06_教学方法.md"
+      },
+      "purpose": {
+        "en": "Provide the existing example of a teaching approach.",
+        "zh": "提供已有的教学方法示例。"
+      },
+      "site": {
+        "asset": "method.md",
+        "en": "Teaching method",
+        "kind": "method",
+        "zh": "教学方法"
+      },
+      "source": "common/method.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "07_course-note.md",
+        "zh": "07_课程说明与原创例子.md"
+      },
+      "purpose": {
+        "en": "Explain the statistics course scope rule and give an original example.",
+        "zh": "说明统计学课的范围依据并提供原创例子。"
+      },
+      "site": {
+        "asset": "course-note.md",
+        "en": "Course rule and original note",
+        "kind": "note",
+        "zh": "课程说明与原创例子"
+      },
+      "source": "courses/econ0005.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0005",
+      "language": "both",
+      "names": {
+        "en": "08_formulas.md",
+        "zh": "08_公式示例.md"
+      },
+      "purpose": {
+        "en": "Provide three sample formulas for the statistics course.",
+        "zh": "提供统计学课的三条公式示例。"
+      },
+      "site": {
+        "asset": "formulas.md",
+        "en": "3 sample formulas",
+        "kind": "formulas",
+        "zh": "3 条公式示例"
+      },
+      "source": "courses/econ0005-formulas.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "07_course-note.md",
+        "zh": "07_课程说明与原创例子.md"
+      },
+      "purpose": {
+        "en": "Explain the mathematics course scope rule and give an original example.",
+        "zh": "说明数学课的范围依据并提供原创例子。"
+      },
+      "site": {
+        "asset": "course-note.md",
+        "en": "Course rule and original note",
+        "kind": "note",
+        "zh": "课程说明与原创例子"
+      },
+      "source": "courses/econ0010.md",
+      "status": "ready"
+    },
+    {
+      "course": "econ0010",
+      "language": "both",
+      "names": {
+        "en": "08_formulas.md",
+        "zh": "08_公式示例.md"
+      },
+      "purpose": {
+        "en": "Provide three sample formulas for the mathematics course.",
+        "zh": "提供数学课的三条公式示例。"
+      },
+      "site": {
+        "asset": "formulas.md",
+        "en": "3 sample formulas",
+        "kind": "formulas",
+        "zh": "3 条公式示例"
+      },
+      "source": "courses/econ0010-formulas.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "generate": "topics",
+      "language": "both",
+      "names": {
+        "en": "08_topics.md",
+        "zh": "08_主题导航.md"
+      },
+      "purpose": {
+        "en": "List course topics to help students navigate the kit.",
+        "zh": "列出课程主题供学生导航。"
+      },
+      "site": {
+        "asset": "topics.md",
+        "en": "Topic navigation",
+        "kind": "index",
+        "zh": "主题导航"
+      },
+      "source": "kit.json",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "names": {
+        "en": "09_TEACHING_SKILL.md",
+        "zh": "09_TEACHING_SKILL.md"
+      },
+      "purpose": {
+        "en": "Await the core teaching protocol from the maintainer.",
+        "zh": "待维护者提供核心教学规范。"
+      },
+      "source": "common/TEACHING_SKILL.md",
+      "status": "gated"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "names": {
+        "en": "10_example-dialogues.md",
+        "zh": "10_示范对话.md"
+      },
+      "purpose": {
+        "en": "Await example teaching dialogues from the maintainer.",
+        "zh": "待维护者提供示范对话。"
+      },
+      "source": "common/example-dialogues.md",
+      "status": "gated"
+    },
+    {
+      "course": "common",
+      "language": "both",
+      "names": {
+        "en": "11_teaching-style-tests.md",
+        "zh": "11_教学风格测试.md"
+      },
+      "purpose": {
+        "en": "Await teaching style tests from the maintainer.",
+        "zh": "待维护者提供教学风格测试。"
+      },
+      "source": "common/style-tests.md",
+      "status": "gated"
+    }
+  ],
+  "version": "1.0.0"
+}

@@ -1,0 +1,41 @@
+name: Release Pro
+
+on:
+  push:
+    tags: ["pro-v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-pro-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Privacy and copyright gate
+        run: python3 scripts/privacy_check.py
+      - name: Build release and check tag
+        run: python3 scripts/build_pro.py --release --tag "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/pro-release"
+      - name: Publish checked assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/pro-release/kits"
+          sha256sum --strict --check SHA256SUMS
+          assets=()
+          while read -r _ filename; do
+            assets+=("$filename")
+          done < SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "ECON Commons Pro ${GITHUB_REF_NAME#pro-v}" \
+            --notes "Pro resource kits and SHA-256 checksums." \
+            "${assets[@]}" SHA256SUMS

@@ -1,19 +1,49 @@
-"""Build the two Pro kits and a static fragment compatible with the study hub."""
+"""Build the Pro resource kits and study-hub metadata from pro/kit.json."""
 import argparse
+from datetime import datetime, timedelta
+from html import unescape
+from html.parser import HTMLParser
+from io import BytesIO
 import json
+import os
+from pathlib import Path, PurePosixPath
+import posixpath
+import re
 import sys
-from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from zipfile import ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__" and not __package__:
     # Direct script execution starts with scripts/ on the import path.
     sys.path.insert(0, str(ROOT))
 
-from tutormax.portable import digest, json_bytes, local_file, write_atomic, zip_bytes
+from scripts.privacy_check import file_problems, load_allow, text_problems
+from tutormax.portable import digest, json_bytes, local_file, write_atomic
 
 COURSES = ("econ0010", "econ0005")
 LANGS = ("zh", "en")
-PRO_DEMO_VERSION = "0.1.0-demo.1"
+MANIFEST = "manifest.json"
+NUMBER = r"(?:0|[1-9][0-9]*)"
+PRERELEASE_ID = rf"(?:{NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+SEMVER = re.compile(
+    rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{PRERELEASE_ID}(?:\.{PRERELEASE_ID})*)?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+INLINE_LITERAL = re.compile(
+    r"(?<![\\`])(`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\1(?!`)|<!--.*?(?:-->|$)",
+    re.DOTALL,
+)
+BRACKETS = re.compile(r"\\[!-\/:-@\[-`{-~]|[\[\]]|\n[ \t]*\n")
+WHITESPACE = re.compile(r"\s*")
+REFERENCE = re.compile(
+    r"^(?: {0,3}>[ \t]?)* {0,3}\[(?!\^)(?:\\.|[^\]\\\n])+\]:[ \t]*(?:\n(?: {0,3}>[ \t]?)*[ \t]*)?",
+    re.MULTILINE,
+)
+ANGLE_TARGET = re.compile(r"<((?:\\.|[^<>\\\n])*)>")
+INLINE_END = re.compile(r"""(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?\s*\)""")
+ESCAPE = re.compile(r"\\([!-\/:-@\[-`{-~])")
 
 
 def select_catalogue(hub):
@@ -28,106 +58,423 @@ def select_catalogue(hub):
     return selected
 
 
-def instructions(course):
+def readme(course, lang):
+    steps = {
+        "zh": (
+            "1. 解压 ZIP，打开包内的项目指令文本文件。\n"
+            "2. 在 ChatGPT 新建 Project，将文本粘贴到项目指令，再上传包内的学习文档和你选用的本周材料。\n"
+            "3. 使用 Claude 时，在 Claude 新建 Project，将文本粘贴到项目指令，再把同样的资料上传到项目知识库。\n"
+            "4. 在项目中发送备课指令，确认周次、语言和范围后开始上课。\n"
+        ),
+        "en": (
+            "1. Extract the ZIP and open the project instructions text file.\n"
+            "2. In ChatGPT, create a Project, paste the text into its project instructions, and upload the kit's study documents and the materials you want to use this week.\n"
+            "3. In Claude, create a Project, paste the text into its project instructions, and upload the same documents to its project knowledge.\n"
+            "4. Send the preparation prompt in the Project. Confirm the week, language and scope before starting the lesson.\n"
+        ),
+    }
+    return f"# {course['code']} Pro\n\n{steps[lang]}".encode("utf-8")
+
+
+def instructions(course, lang):
     code, title = course["code"], course["title"]
-    return {
+    setup = {
         "zh": f"担任 {code} · {title} 的助教。先问语言、周次和目标，盘点可读资料，用课程说明核定范围。把应试方法与直觉配对。一次问一个问题，等我回答。把缺页、条件冲突和未核事项列出。结束时留续课记录。",
         "en": f"Tutor me in {code} · {title}. Ask for my language, week and goals. Inventory readable materials and apply the course source rule. Pair exam method with intuition. Ask one question, wait, and leave a checkpoint. Identify missing pages, conflicting conditions and open questions.",
     }
+    return (setup[lang] + "\n").encode("utf-8")
 
 
-def prep_prompt(cid):
-    rule = (ROOT / "pro" / "courses" / f"{cid}.md").read_text(encoding="utf-8").splitlines()
-    prompts = (ROOT / "pro/common/prepare.md").read_text(encoding="utf-8").strip().split("\n\n")
-    return {
-        "zh": ["请准备 {code} 第 {n} 周，讲解语言为 {lang}。",
-               next(line.removeprefix("**定位** ") for line in rule if line.startswith("**定位** ")), prompts[1]],
-        "en": ["Prepare {code} Week {n} in {lang}.",
-               next(line.removeprefix("**Scope** ") for line in rule if line.startswith("**Scope** ")), prompts[2]],
-    }
+def topics(course, _lang):
+    lines = [f"# {course['code']} · 导航 / Topic navigation", "",
+             "实际周次以本次资料为准。 Verify weekly scope against the supplied materials.", ""]
+    lines.extend(f"- {topic['zh']} · {topic['en']}" for topic in course["topics"])
+    return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def kit_items(cid, course):
-    directory = ROOT / "pro"
-    setup = instructions(course)
-    intro = {
-        "zh": "在 Claude 或 ChatGPT 新建 Project，粘贴 01 的文字。上传本包 02–08 的文件和你愿意使用的本周材料。发送 03 备课，确认范围，另开聊天依次用 04 和 05 审阅，回主聊天说「开始上课」。首次试用也可把 07 的原创例子当作自定目标。语言可选。此版本提供示例章节和公式。",
-        "en": "Create a Claude or ChatGPT Project. Paste file 01 as project instructions. Upload files 02–08 and the study materials you choose to use. Send 03, agree the scope, then use 04 and 05 in separate review chats. Return and say “start teaching”. For a first trial, use the original example in 07 as a personal goal. Pick your teaching language. This demo includes a sample chapter and formula sheet.",
-    }
-    # local asset, Chinese and English ZIP names, display labels, kind, language, bytes
-    rows = []
-    for lang in LANGS:
-        suffix = "-en" if lang == "en" else ""
-        rows.append((f"readme{suffix}.md", "00_先读我.md", "00_README.md", "先读我", "Start here", "readme", lang,
-                     (f"# {course['code']} Pro\n\n{intro[lang]}\n").encode()))
-        rows.append((f"instructions{suffix}.txt", "01_项目指令.txt", "01_project-instructions.txt", "项目指令", "Project instructions", "instructions", lang,
-                     (setup[lang] + "\n").encode()))
-
-    def add(relative, asset, zh_name, en_name, zh, en, kind):
-        content = local_file(directory, relative).read_bytes()
-        rows.append((asset, zh_name, en_name, zh, en, kind, "both", content))
-
-    add("common/workflow.md", "workflow.md", "02_WORKFLOW.md", "02_WORKFLOW.md", "授课流程", "Teaching workflow", "doc")
-    add("common/prepare.md", "prepare.md", "03_备课.md", "03_prepare.md", "备课", "Prepare", "prompt")
-    add("common/coverage.md", "coverage.md", "04_范围核对.md", "04_coverage.md", "范围核对", "Coverage check", "prompt")
-    add("common/correctness.md", "correctness.md", "05_正确性复查.md", "05_correctness.md", "正确性复查", "Correctness check", "prompt")
-    add("common/method.md", "method.md", "06_教学方法.md", "06_teaching-method.md", "教学方法", "Teaching method", "method")
-    add(f"courses/{cid}.md", "course-note.md", "07_课程说明与原创例子.md", "07_course-note.md", "课程说明与原创例子", "Course rule and original note", "note")
-    add(f"courses/{cid}-formulas.md", "formulas.md", "08_公式示例.md", "08_formulas.md", "3 条公式示例", "3 sample formulas", "formulas")
-    lines = [f"# {course['code']} · 导航 / Topic navigation", "", "实际周次以本次资料为准。 Verify weekly scope against the supplied materials.", ""]
-    lines.extend(f"- {t['zh']} · {t['en']}" for t in course["topics"])
-    rows.append(("topics.md", "08_主题导航.md", "08_topics.md", "主题导航", "Topic navigation", "index", "both",
-                 ("\n".join(lines) + "\n").encode()))
-    return rows
+GENERATORS = {"readme": readme, "instructions": instructions, "topics": topics}
 
 
-def build(out):
-    courses = json.loads((ROOT / "pro" / "catalogue.json").read_bytes())
-    fragment = {"starter": {}, "docs": {}, "courses": {}}
-    release = {"version": PRO_DEMO_VERSION, "kits": [], "max": {
-        "status": "local-demo", "entry": "CLAUDE.md", "repo_url": None, "release_tag": None,
-        "roles": ["coverage-check", "math-check"],
-    }}
-    for cid in COURSES:
-        course = courses[cid]
-        fragment["courses"][cid] = {"instructions": instructions(course), "prep_prompt": prep_prompt(cid)}
-        entries, files = [], {}
-        for asset, name, name_en, zh, en, kind, lang, data in kit_items(cid, course):
-            path = f"f/starter/{cid}/migration-demo/{asset}"
-            write_atomic(out / "site" / path, data)
-            entry = dict(path=path, name=name, name_en=name_en, zh=zh, en=en, kind=kind, lang=lang, size=len(data))
-            entries.append(entry)
-            files[path] = data
-            if asset.endswith(".md"):
-                reader_id = {"doc": "workflow", "note": "demo-note", "method": "demo-method"}.get(kind, asset[:-3])
-                fragment["docs"][f"{course['short']}-{reader_id}"] = {k: entry[k] for k in ("path", "zh", "en", "name", "name_en")}
-        fragment["starter"][cid] = entries
+def require_path(value, context):
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{context} must be a relative path")
+    path = PurePosixPath(value)
+    if (path.is_absolute() or not path.parts or path.as_posix() != value
+            or any(part == ".." or part.endswith((".", " ")) for part in path.parts)
+            or re.search(r'[\x00-\x1f\\:<>"|?*]', value)):
+        raise ValueError(f"{context} has an invalid path · {value!r}")
+
+
+def require_text_fields(mapping, keys, context):
+    if not isinstance(mapping, dict) or not all(
+        isinstance(mapping.get(key), str) and mapping[key].strip() for key in keys
+    ):
+        raise ValueError(f"{context} requires text fields {', '.join(keys)}")
+
+
+def read_kit(root):
+    kit = json.loads(local_file(root, "pro/kit.json").read_bytes())
+    if not isinstance(kit, dict):
+        raise ValueError("kit.json must contain an object")
+    version = kit.get("version")
+    if not isinstance(version, str) or not SEMVER.fullmatch(version):
+        raise ValueError("kit.json version must be a semantic version")
+    courses = kit.get("courses")
+    if not isinstance(courses, dict) or set(courses) != set(COURSES):
+        raise ValueError("kit.json courses must contain ECON0005 and ECON0010")
+    for cid, course in courses.items():
+        require_text_fields(course, ("code", "short", "title"), cid)
+        require_path(course["short"], f"{cid} short")
+        if not isinstance(course.get("topics"), list):
+            raise ValueError(f"{cid} topics must be a list")
+        for topic in course["topics"]:
+            require_text_fields(topic, ("slug", "zh", "en"), f"{cid} topic")
+    if not isinstance(kit.get("entries"), list):
+        raise ValueError("kit.json entries must be a list")
+    for number, entry in enumerate(kit["entries"], 1):
+        context = f"kit.json entry {number}"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{context} must be an object")
+        source = entry.get("source")
+        require_path(source, f"{context} source")
+        context = f"{context} ({source})"
+        if entry.get("status") not in ("ready", "draft", "gated"):
+            raise ValueError(f"{context} has an invalid status")
+        if entry.get("course") not in (*COURSES, "common") or entry.get("language") not in (*LANGS, "both"):
+            raise ValueError(f"{context} has an invalid course or language")
+        require_text_fields(entry.get("purpose"), LANGS, f"{context} purpose")
+        names = entry.get("names")
+        require_text_fields(names, LANGS, f"{context} names")
         for lang in LANGS:
-            folder = course["code"] + (" 前置资料包" if lang == "zh" else " starter kit")
-            names = "name" if lang == "zh" else "name_en"
-            members = {f"{folder}/{item[names]}": files[item["path"]] for item in entries if item["lang"] in ("both", lang)}
-            data = zip_bytes(members)
-            path = f"kits/pro-{cid}-{lang}.zip"
-            write_atomic(out / path, data)
+            name = names[lang]
+            require_path(name, f"{context} package name")
+            if name.split("/")[0].casefold() == MANIFEST:
+                raise ValueError(f"{context} uses the reserved package name {MANIFEST}")
+        if "generate" in entry:
+            if source != "kit.json" or entry["generate"] not in tuple(GENERATORS):
+                raise ValueError(f"{context} has an invalid generator")
+            if entry["language"] == "both" and entry["generate"] != "topics":
+                raise ValueError(f"{context} generator requires a single language")
+        if "site" in entry:
+            site = entry["site"]
+            require_text_fields(site, ("asset", "zh", "en", "kind"), f"{context} site")
+            require_path(site["asset"], f"{context} site asset")
+    return kit
+
+
+def catalogue_bytes(kit):
+    return json_bytes({
+        cid: {
+            **{key: course[key] for key in ("code", "short", "title")},
+            "topics": [{key: topic[key] for key in ("slug", "zh", "en")} for topic in course["topics"]],
+        }
+        for cid, course in kit["courses"].items()
+    })
+
+
+def zip_timestamp():
+    value = os.environ.get("SOURCE_DATE_EPOCH")
+    if value is None:
+        return (2020, 1, 1, 0, 0, 0)
+    if not re.fullmatch(r"[0-9]+", value):
+        raise ValueError("SOURCE_DATE_EPOCH must be a nonnegative integer")
+    # ZIP stores UTC calendar values from 1980 to 2107 at two-second resolution.
+    epoch = datetime(1970, 1, 1)
+    first = (datetime(1980, 1, 1) - epoch).days * 86400
+    last = (datetime(2108, 1, 1) - epoch).days * 86400 - 1
+    seconds = max(int(value), first)
+    if seconds > last:
+        raise ValueError("SOURCE_DATE_EPOCH exceeds the ZIP timestamp range")
+    return (epoch + timedelta(seconds=seconds - seconds % 2)).timetuple()[:6]
+
+
+def make_zip(members, timestamp):
+    buffer = BytesIO()
+    with ZipFile(buffer, "w", compression=ZIP_STORED) as archive:
+        for name, data in sorted(members.items()):
+            entry = ZipInfo(name, date_time=timestamp)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(entry, data)
+    return buffer.getvalue()
+
+
+def verify_zip(data, members, label):
+    with ZipFile(BytesIO(data)) as archive:
+        if archive.namelist() != sorted(members):
+            raise ValueError(f"ZIP member list differs from the whitelist · {label}")
+        if any(archive.read(name) != content for name, content in members.items()):
+            raise ValueError(f"ZIP content differs from the validated files · {label}")
+
+
+def markdown_without_code(text):
+    lines = []
+    fence = ""
+    for line in text.splitlines():
+        match = FENCE.match(line)
+        if fence:
+            if match and match[1].startswith(fence) and not match[2].strip():
+                fence = ""
+        elif match and (match[1][0] != "`" or "`" not in match[2]):
+            fence = match[1]
+            lines.append("")
+        else:
+            lines.append(line)
+    return INLINE_LITERAL.sub(" ", "\n".join(lines))
+
+
+def link_target(text, start):
+    if text[start:start + 1] == "<":
+        match = ANGLE_TARGET.match(text, start)
+        return (match[1], match.end()) if match else ("", start)
+    end, depth = start, 0
+    while end < len(text) and not text[end].isspace():
+        char = text[end]
+        if ESCAPE.match(text, end):
+            end += 2
+            continue
+        if char == ")" and not depth:
+            break
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        end += 1
+    return (text[start:end], end) if not depth else ("", start)
+
+
+class HTMLLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.targets = []
+
+    def handle_starttag(self, tag, attrs):
+        self.targets.extend(value for key, value in attrs if key in ("href", "src") and value)
+
+
+def markdown_links(text):
+    text = markdown_without_code(text)
+    depth = 0
+    for token in BRACKETS.finditer(text):
+        if token[0].startswith("\n"):
+            depth = 0
+        elif token[0] == "[":
+            depth += 1
+        elif token[0] == "]" and depth:
+            depth -= 1
+            if text[token.end():token.end() + 1] == "(":
+                start = WHITESPACE.match(text, token.end() + 1).end()
+                url, end = link_target(text, start)
+                if url and INLINE_END.match(text, end):
+                    yield unescape(ESCAPE.sub(r"\1", url))
+    for reference in REFERENCE.finditer(text):
+        url, _ = link_target(text, reference.end())
+        if url:
+            yield unescape(ESCAPE.sub(r"\1", url))
+    html = HTMLLinks()
+    html.feed(text)
+    yield from html.targets
+
+
+def check_links(name, text, names):
+    for url in markdown_links(text):
+        if re.match(r"^[A-Za-z]:[/\\]", url):
+            raise ValueError(f"{name} has a Markdown link outside the package · {url}")
+        parts = urlsplit(url)
+        if parts.scheme or parts.netloc or not parts.path:
+            continue
+        path = unquote(parts.path)
+        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
+        if "\\" in path or resolved not in names:
+            raise ValueError(f"{name} has a Markdown link outside the package · {url}")
+
+
+def reject_privacy(problems):
+    if problems:
+        raise ValueError("隐私检查失败 / Privacy check failed\n" + "\n".join(problems))
+
+
+def inspect_members(members, allow):
+    for name, data in members.items():
+        reject_privacy(file_problems(name, len(data), allow))
+        markdown = PurePosixPath(name).suffix.lower() in (".md", ".markdown")
+        try:
+            content = data.decode("utf-8")
+        except UnicodeDecodeError:
+            if markdown:
+                raise ValueError(f"{name} must be UTF-8 Markdown") from None
+            continue
+        reject_privacy(text_problems(name, content))
+        if markdown:
+            check_links(name, content, members)
+
+
+def load_sources(root, entries, included, allow):
+    sources = {}
+    for entry in entries:
+        if entry["status"] == "gated":
+            continue
+        relative = f"pro/{entry['source']}"
+        path = local_file(root, relative)
+        if entry["status"] in included and "generate" not in entry and relative not in sources:
+            reject_privacy(file_problems(relative, path.stat().st_size, allow))
+            sources[relative] = path.read_bytes()
+    return sources
+
+
+def make_package(cid, lang, version, assets, pending, preview, timestamp, allow):
+    selected = [(entry, data) for entry, data in assets if entry["language"] in (lang, "both")]
+    if sum(entry.get("generate") == "readme" for entry, _ in selected) != 1:
+        raise ValueError(f"Expected one README entry for {cid}/{lang}")
+    members = {}
+    names = set()
+    for entry, data in selected:
+        if entry["status"] == "draft" and not preview:
+            raise ValueError(f"Draft entry in release · {entry['source']}")
+        name = entry["names"][lang]
+        if name.casefold() in names:
+            raise ValueError(f"Duplicate package name for {cid}/{lang} · {name}")
+        names.add(name.casefold())
+        members[name] = data
+    for name in names:
+        if any(parent.as_posix() in names for parent in PurePosixPath(name).parents):
+            raise ValueError(f"File and directory use the same package name · {cid}/{lang} · {name}")
+    members[MANIFEST] = json_bytes({
+        "version": version, "course": cid, "lang": lang, "mode": "preview" if preview else "release",
+        "files": {name: {"sha256": digest(data), "size": len(data)} for name, data in members.items()},
+        "pending": [entry for entry in pending if entry["language"] in (lang, "both")],
+    })
+    inspect_members(members, allow)
+    folder = cid.upper() + (" 前置资料包" if lang == "zh" else " starter kit")
+    archive_members = {f"{folder}/{name}": data for name, data in members.items()}
+    data = make_zip(archive_members, timestamp)
+    verify_zip(data, archive_members, f"{cid}/{lang}")
+    return data
+
+
+def add_site_files(cid, course, assets, fragment, files):
+    entries = []
+    for entry, data in assets:
+        site = entry.get("site")
+        if not site:
+            continue
+        asset = site["asset"]
+        path = f"f/starter/{cid}/migration-demo/{asset}"
+        if f"site/{path}" in files:
+            raise ValueError(f"Duplicate site asset for {cid} · {asset}")
+        files[f"site/{path}"] = data
+        item = {
+            "path": path, "name": entry["names"]["zh"], "name_en": entry["names"]["en"],
+            "zh": site["zh"], "en": site["en"], "kind": site["kind"], "lang": entry["language"], "size": len(data),
+        }
+        entries.append(item)
+        if asset.endswith(".md"):
+            reader_id = {"doc": "workflow", "note": "demo-note", "method": "demo-method"}.get(site["kind"], asset[:-3])
+            key = f"{course['short']}-{reader_id}"
+            if key in fragment["docs"]:
+                raise ValueError(f"Duplicate site reader ID · {key}")
+            fragment["docs"][key] = {field: item[field] for field in ("path", "zh", "en", "name", "name_en")}
+
+    fields = {"instructions": {}, "prep_prompt": {}}
+    for index, lang in enumerate(LANGS, 1):
+        available = {entry["site"]["asset"]: data for entry, data in assets
+                     if "site" in entry and entry["language"] in (lang, "both")}
+        suffix = "-en" if lang == "en" else ""
+        setup = available.get(f"instructions{suffix}.txt", b"")
+        notes = available.get("course-note.md", b"").decode("utf-8").splitlines()
+        prep = available.get("prepare.md", b"").decode("utf-8").strip().split("\n\n")
+        heading = "**定位** " if lang == "zh" else "**Scope** "
+        template = "请准备 {code} 第 {n} 周，讲解语言为 {lang}。" if lang == "zh" else "Prepare {code} Week {n} in {lang}."
+        fields["instructions"][lang] = setup.decode("utf-8").strip()
+        fields["prep_prompt"][lang] = [template]
+        scopes = [line.removeprefix(heading) for line in notes if line.startswith(heading)]
+        fields["prep_prompt"][lang].extend(scopes[:1])
+        fields["prep_prompt"][lang].extend(prep[index:index + 1])
+    fragment["starter"][cid] = entries
+    fragment["courses"][cid] = fields
+
+
+def build(out, *, root=ROOT, preview=False, tag=None):
+    kit = read_kit(root)
+    version = kit["version"]
+    release_tag = f"pro-v{version}"
+    if tag is not None and tag != release_tag:
+        raise ValueError(f"发布标签不匹配 / Release tag mismatch · expected {release_tag}, got {tag!r}")
+    timestamp = zip_timestamp()
+    allow = load_allow(root)
+    included = {"ready", "draft"} if preview else {"ready"}
+    sources = load_sources(root, kit["entries"], included, allow)
+    pending = [{key: entry[key] for key in ("source", "course", "language", "purpose")}
+               for entry in kit["entries"] if entry["status"] == "gated"]
+    fragment = {"starter": {}, "docs": {}, "courses": {}}
+    files = {}
+    release = {
+        "version": version, "tag": release_tag, "mode": "preview" if preview else "release",
+        "kits": [], "checksums": "kits/SHA256SUMS", "pending": pending,
+        "max": {
+            "status": "local-demo", "entry": "CLAUDE.md", "repo_url": None, "release_tag": None,
+            "roles": ["coverage-check", "math-check"],
+        },
+    }
+    for cid in COURSES:
+        course = kit["courses"][cid]
+        assets = []
+        for entry in kit["entries"]:
+            if entry["course"] not in (cid, "common") or entry["status"] not in included:
+                continue
+            if "generate" in entry:
+                data = GENERATORS[entry["generate"]](course, entry["language"])
+            else:
+                data = sources[f"pro/{entry['source']}"]
+            assets.append((entry, data))
+        course_pending = [entry for entry in pending if entry["course"] in (cid, "common")]
+        for lang in LANGS:
+            data = make_package(cid, lang, version, assets, course_pending, preview, timestamp, allow)
+            path = f"kits/econ-commons-pro-{cid}-{lang}-{version}.zip"
+            files[path] = data
             release["kits"].append(dict(course=cid, lang=lang, path=path, size=len(data), sha256=digest(data)))
-    write_atomic(out / "site" / "catalogue-fragment.json", json_bytes(fragment))
-    write_atomic(out / "release.json", json_bytes(release))
+        add_site_files(cid, course, assets, fragment, files)
+
+    checksums = [f"{item['sha256']}  {PurePosixPath(item['path']).name}\n"
+                 for item in sorted(release["kits"], key=lambda item: item["path"])]
+    files[release["checksums"]] = "".join(checksums).encode("utf-8")
+    files["site/catalogue-fragment.json"] = json_bytes(fragment)
+    files["release.json"] = json_bytes(release)
+    for path, data in files.items():
+        write_atomic(out / path, data)
     return release
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check-hub", type=Path, help="compare the snapshot with an existing study-hub directory (read only)")
-    parser.add_argument("--out", type=Path, default=ROOT / "build")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--release", action="store_true", help="打包就绪条目 / build ready entries")
+    mode.add_argument("--preview", action="store_true", help="预览就绪和草稿条目 / include draft entries")
+    mode.add_argument("--check-hub", type=Path, help="核对站点目录 / compare with an existing study hub")
+    mode.add_argument("--write-catalogue", action="store_true", help="生成课程目录 / regenerate pro/catalogue.json")
+    parser.add_argument("--out", type=Path, help="输出目录 / output directory")
+    parser.add_argument("--tag", help="核对发布标签 / verify the release tag")
     args = parser.parse_args()
-    if args.check_hub:
-        frozen = json.loads((ROOT / "pro" / "catalogue.json").read_bytes())
-        if select_catalogue(args.check_hub) != frozen:
-            parser.exit(1, "Course metadata changed; review the named fields before updating pro/catalogue.json.\n")
-        print("Verified both courses against the study-hub registry.")
-        return
-    for kit in build(args.out)["kits"]:
+    if args.tag is not None and not args.release:
+        parser.error("--tag 需搭配 --release / --tag requires --release")
+    try:
+        if args.write_catalogue:
+            write_atomic(ROOT / "pro/catalogue.json", catalogue_bytes(read_kit(ROOT)))
+            return
+        if args.check_hub:
+            if catalogue_bytes(read_kit(ROOT)) != json_bytes(select_catalogue(args.check_hub)):
+                raise ValueError("课程目录不一致 / Course metadata differs from pro/kit.json")
+            print("已核对两门课程 / Verified both courses against the study-hub registry.")
+            return
+        default_out = ROOT / ("build/preview" if args.preview else "build")
+        release = build(args.out or default_out, preview=args.preview, tag=args.tag)
+    except (OSError, ValueError, BadZipFile) as exc:
+        parser.exit(1, f"构建失败 / Build failed · {exc}\n")
+    for kit in release["kits"]:
         print(f"{kit['path']}  {kit['sha256']}")
+    for entry in release["pending"]:
+        print(f"待补 / Pending · {entry['source']} [{entry['course']}/{entry['language']}]")
+        print(f"  {entry['purpose']['zh']} / {entry['purpose']['en']}")
 
 
 if __name__ == "__main__":
