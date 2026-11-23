@@ -1,6 +1,6 @@
 ---
 name: math-check
-description: Independently solve the practice questions and check each teaching unit for numerical or conceptual correctness.
+description: "Independently solve the practice questions and check each teaching unit for numerical or conceptual correctness."
 tools: Read, Glob, Grep
 model: inherit
 ---

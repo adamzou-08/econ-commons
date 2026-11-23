@@ -5,9 +5,11 @@ from pathlib import Path
 
 from . import __version__
 from .backup import backup_workspace, list_backups, restore_workspace
+from .doctor import doctor_command
+from .hooks import hook_command
 from .pack import pack
-from .portable import json_bytes
-from .review import ROLES, review_request, verify
+from .review import ROLES, request_output, verify
+from .sync import ROOT, sync_command
 from .workspace import demo, init, lesson
 
 
@@ -42,7 +44,7 @@ def main():
     parser = argparse.ArgumentParser(prog="tutormax", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True,
-                                metavar="({init,demo,request,check,pack} | {backup,restore})")
+                                metavar="{doctor,init,demo,request,check,pack,backup,restore,sync,hook}")
     create = sub.add_parser("init")
     create.add_argument("workspace", type=Path)
     create.add_argument("--course", required=True)
@@ -53,6 +55,11 @@ def main():
         cmd.add_argument("workspace", type=Path)
         if name == "request":
             cmd.add_argument("role", choices=ROLES)
+            output = cmd.add_mutually_exclusive_group()
+            output.add_argument("--codex-command", dest="output_format", action="store_const", const="codex-command",
+                                help="print an independent Codex review command for bash / zsh or Git Bash")
+            output.add_argument("--codex-prompt", dest="output_format", action="store_const", const="codex-prompt",
+                                help=argparse.SUPPRESS)
     backup = sub.add_parser("backup", help="创建或列出备份 / Create or list backups")
     backup.add_argument("workspace", type=Path, nargs="?", help="工作区目录 / Workspace directory")
     backup.add_argument("--to", type=Path, metavar="DIR", help="备份目录 / Backup directory")
@@ -62,8 +69,23 @@ def main():
     restore.add_argument("zip", type=Path, help="备份 ZIP / Backup ZIP")
     restore.add_argument("target", type=Path, help="恢复目录 / Restore directory")
     restore.add_argument("--force", action="store_true", help="改名保留原目录 / Keep the original under a new name")
+    sync = sub.add_parser("sync", help="generate the Claude Code and Codex project files")
+    sync.add_argument("--check", action="store_true", help="check for outdated files without writing")
+    doctor = sub.add_parser("doctor", help="check Max's local setup")
+    doctor.add_argument("--workspace", type=Path)
+    doctor.add_argument("--json", action="store_true")
+    doctor.add_argument("--lang", choices=("zh", "en"), default="zh")
+    hook = sub.add_parser("hook", help="run a Max hook using JSON from stdin")
+    hook.add_argument("event", choices=("session-start", "pre-commit-guard"))
+    hook.add_argument("--client", choices=("claude", "codex"), default="claude")
     args = parser.parse_args()
     try:
+        if args.action == "sync":
+            return sync_command(args.check)
+        if args.action == "doctor":
+            return doctor_command(ROOT, args.workspace, args.json, args.lang)
+        if args.action == "hook":
+            return hook_command(args.event, args.client)
         if args.action == "init":
             init(args.workspace, args.course, args.language, args.author_session)
             print(f"Created {args.workspace}; draft scope and lesson, then request both reviews.")
@@ -71,7 +93,7 @@ def main():
             demo(args.workspace)
             print(f"Copied the original example to {args.workspace}; both reviews are pending.")
         elif args.action == "request":
-            print(json_bytes(review_request(args.workspace, args.role)).decode(), end="")
+            print(request_output(args.workspace, args.role, args.output_format), end="")
         elif args.action == "check":
             bundle = lesson(args.workspace)
             verify(args.workspace, bundle)
