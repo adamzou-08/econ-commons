@@ -10,10 +10,14 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from build_demo import COURSES, ROOT, build, select_catalogue
-from maxflow import ROLES
-from portable import json_bytes, write_atomic
-from site_bridge import from_built_page, with_pro
+if __name__ == "__main__" and not __package__:
+    # Direct script execution starts with scripts/ on the import path.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.build_pro import COURSES, ROOT, build, select_catalogue
+from scripts.site_bridge import from_built_page, with_pro
+from tutormax.portable import json_bytes, write_atomic
+from tutormax.review import ROLES
 
 
 def verify_hub(hub, out):
@@ -32,7 +36,7 @@ def verify_hub(hub, out):
     payload = {"courses": {k: {f: merged["courses"][k][f] for f in ("code", "short", "instructions", "prep_prompt")} for k in COURSES},
                "starter": {k: merged["starter"][k] for k in COURSES}, "docs": fragment["docs"]}
     child = subprocess.run([node, str(ROOT / "tests/site_contract.cjs"), str(hub), str(out)],
-                           input=json.dumps(payload), capture_output=True, text=True, check=True)
+                           input=json.dumps(payload), capture_output=True, encoding="utf-8", check=True)
     rows = json.loads(child.stdout)
     if {(r["course"], r["lang"]) for r in rows} != {(c, lang) for c in COURSES for lang in ("en", "zh")}:
         raise ValueError("The site action did not cover the four expected combinations")
@@ -55,7 +59,7 @@ def verify_claude(binary):
         cmd = [str(binary), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
                "--verbose", "--setting-sources", "project", "--strict-mcp-config"]
         child = subprocess.run(cmd, cwd=ROOT, env=env, input=json.dumps(request) + "\n", capture_output=True,
-                               text=True, timeout=25, check=True)
+                               encoding="utf-8", timeout=25, check=True)
     for line in child.stdout.splitlines():
         event = json.loads(line)
         payload = event.get("response", {}).get("response", {})

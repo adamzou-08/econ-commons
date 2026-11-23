@@ -17,10 +17,17 @@
 | 位置 | 内容 |
 | --- | --- |
 | `pro/` | Pro 资源包的源文件：教学方法、公式表、Project 指令、备课 / 范围核对 / 正确性复查指引 |
-| `maxflow.py`、`portable.py` | Max 工作区命令（迁移 demo 版本，正整理成 `tutormax` 命令行） |
+| `tutormax/` | Max 工作区命令，通过 `python3 -m tutormax` 运行 |
+| `scripts/` | 维护者工具，包括 Pro 构建、demo 验证和隐私检查 |
 | `.claude/agents/` | Max 的只读审查角色：coverage-check、math-check |
 | `examples/probability/` | 原创示例课（条件概率），用来演示 Max 从范围到导出的全流程 |
 | `docs/` | 路线图、开发任务单、demo 说明 |
+
+在仓库根目录用 Python 3.9 或更新版本查看 Max 命令，无需安装。Run this command from the repository root with Python 3.9 or later. No installation is needed.
+
+~~~sh
+python3 -m tutormax --help
+~~~
 
 ## 不在仓库里的东西
 

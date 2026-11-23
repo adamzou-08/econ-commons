@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tutormax"
+dynamic = ["version"]
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+tutormax = "tutormax.cli:main"
+
+[tool.setuptools]
+packages = ["tutormax"]
+
+[tool.setuptools.dynamic]
+version = {attr = "tutormax.__version__"}

@@ -1,4 +1,4 @@
-/* Invoked by verify_demo.py --hub with the merged Pro catalogue on stdin. */
+/* Invoked by scripts/verify.py --hub with the merged Pro catalogue on stdin. */
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
