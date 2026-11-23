@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -113,6 +114,43 @@ class BuildProTest(TemporaryTestCase):
         self.assertFalse(out.exists())
         self.assertEqual(build_pro.build(out, tag=expected)["tag"], expected)
 
+    def test_site_out_exports_release_bytes_and_download_index(self):
+        out = self.temp / "build"
+        site = self.temp / "site"
+        site.mkdir()
+        unrelated = site / "keep.txt"
+        unrelated.write_bytes(b"Unrelated site asset\n")
+        result = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", "scripts/build_pro.py", "--release",
+             "--out", str(out), "--site-out", str(site)],
+            cwd=ROOT, capture_output=True, encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        release = json.loads((out / "release.json").read_bytes())
+        expected_files = {"econ0005": {}, "econ0010": {}}
+        expected_names = {"pro-downloads.json", "SHA256SUMS", unrelated.name}
+        for kit in release["kits"]:
+            path = out / kit["path"]
+            data = path.read_bytes()
+            self.assertEqual((site / path.name).read_bytes(), data)
+            expected_files[kit["course"]][kit["lang"]] = {
+                "name": path.name, "size": len(data), "sha256": digest(data),
+            }
+            expected_names.add(path.name)
+        self.assertEqual({path.name for path in site.iterdir()}, expected_names)
+        self.assertEqual(unrelated.read_bytes(), b"Unrelated site asset\n")
+        self.assertEqual((site / "SHA256SUMS").read_bytes(), (out / "kits/SHA256SUMS").read_bytes())
+        self.assertTrue(all(set(languages) == {"zh", "en"} for languages in expected_files.values()))
+        self.assertEqual(json.loads((site / "pro-downloads.json").read_bytes()),
+                         {"version": release["version"], "files": expected_files})
+
+    def test_site_out_requires_a_release_build(self):
+        out, site = self.temp / "build", self.temp / "site"
+        with self.assertRaisesRegex(ValueError, "Use a release build to export site downloads"):
+            build_pro.build(out, preview=True, site_out=site)
+        self.assertFalse(out.exists())
+        self.assertFalse(site.exists())
+
 
 class ProGateTest(TemporaryTestCase):
     def setUp(self):
@@ -135,6 +173,61 @@ class ProGateTest(TemporaryTestCase):
 
     def build(self, *, preview=False):
         return build_pro.build(self.out, root=self.temp, preview=preview)
+
+    def finish_gated_entries(self):
+        for entry in self.kit["entries"]:
+            if entry["status"] == "gated":
+                entry["status"] = "ready"
+                if "generate" not in entry:
+                    path = self.pro / entry["source"]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b"Synthetic ready document.\n")
+
+    def test_zero_major_allows_gated_entries(self):
+        self.kit["version"] = "0.9.0"
+        self.add_entry("common/pending-test.md", "pending.md", None, status="gated")
+        release = self.build()
+        self.assertEqual(release["version"], "0.9.0")
+        self.assertEqual(len(release["kits"]), 4)
+        self.assertIn("common/pending-test.md", {entry["source"] for entry in release["pending"]})
+
+    def test_one_and_higher_major_versions_report_all_gated_entries(self):
+        self.add_entry("common/pending-test.md", "pending.md", None, status="gated")
+        for version in ("1.0.0", "2.1.0-rc.1"):
+            with self.subTest(version=version):
+                self.kit["version"] = version
+                save(self.pro / "kit.json", self.kit)
+                message = rf"Version {re.escape(version)} requires all entries to be ready"
+                with self.assertRaisesRegex(ValueError, message) as error:
+                    self.build()
+                for entry in self.kit["entries"]:
+                    if entry["status"] == "gated":
+                        self.assertIn(entry["source"], str(error.exception))
+                self.assertFalse(self.out.exists())
+
+    def test_one_major_rejects_drafts_even_in_preview(self):
+        self.finish_gated_entries()
+        self.kit["version"] = "1.0.0"
+        self.add_entry("common/draft-test.md", "draft.md", b"Synthetic draft.\n", status="draft")
+        for preview in (False, True):
+            with self.subTest(preview=preview):
+                with self.assertRaisesRegex(ValueError, r"common/draft-test\.md.*draft"):
+                    self.build(preview=preview)
+                self.assertFalse(self.out.exists())
+
+    def test_one_major_builds_when_every_entry_is_ready(self):
+        self.add_entry("common/pending-test.md", "pending.md", None, status="gated")
+        self.finish_gated_entries()
+        self.kit["version"] = "1.0.0"
+        save(self.pro / "kit.json", self.kit)
+        release = self.build()
+        self.assertEqual(release["version"], "1.0.0")
+        self.assertEqual(release["pending"], [])
+        self.assertEqual(len(release["kits"]), 4)
+        for kit in release["kits"]:
+            with ZipFile(self.out / kit["path"]) as archive:
+                name = next(member for member in archive.namelist() if member.endswith("/pending.md"))
+                self.assertEqual(archive.read(name), b"Synthetic ready document.\n")
 
     def test_unlisted_file_is_ignored(self):
         unlisted = b"Unlisted fixture.\n"

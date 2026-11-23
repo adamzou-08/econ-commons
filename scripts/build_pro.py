@@ -394,12 +394,38 @@ def add_site_files(cid, course, assets, fragment, files):
     fragment["courses"][cid] = fields
 
 
-def build(out, *, root=ROOT, preview=False, tag=None):
+def write_site_downloads(site_out, release, files):
+    downloads = {cid: {} for cid in COURSES}
+    for kit in release["kits"]:
+        path = kit["path"]
+        name = PurePosixPath(path).name
+        write_atomic(site_out / name, files[path])
+        downloads[kit["course"]][kit["lang"]] = {
+            "name": name, "size": kit["size"], "sha256": kit["sha256"],
+        }
+    checksums = release["checksums"]
+    write_atomic(site_out / PurePosixPath(checksums).name, files[checksums])
+    # Publish the index after putting all the files it references in place.
+    write_atomic(site_out / "pro-downloads.json", json_bytes({"version": release["version"], "files": downloads}))
+
+
+def build(out, *, root=ROOT, preview=False, tag=None, site_out=None):
+    if preview and site_out is not None:
+        raise ValueError("请用发布模式导出网站下载 / Use a release build to export site downloads")
     kit = read_kit(root)
     version = kit["version"]
     release_tag = f"pro-v{version}"
     if tag is not None and tag != release_tag:
         raise ValueError(f"发布标签不匹配 / Release tag mismatch · expected {release_tag}, got {tag!r}")
+    if not version.startswith("0."):
+        unfinished = [f"  - {entry['source']} [{entry['course']}/{entry['language']}, {entry['status']}]"
+                      for entry in kit["entries"] if entry["status"] != "ready"]
+        if unfinished:
+            raise ValueError(
+                f"版本 {version} 要求所有条目就绪（ready）。请补齐以下条目。\n"
+                f"Version {version} requires all entries to be ready. Finish the entries below.\n"
+                + "\n".join(unfinished)
+            )
     timestamp = zip_timestamp()
     allow = load_allow(root)
     included = {"ready", "draft"} if preview else {"ready"}
@@ -442,6 +468,8 @@ def build(out, *, root=ROOT, preview=False, tag=None):
     files["release.json"] = json_bytes(release)
     for path, data in files.items():
         write_atomic(out / path, data)
+    if site_out is not None:
+        write_site_downloads(site_out, release, files)
     return release
 
 
@@ -453,10 +481,13 @@ def main():
     mode.add_argument("--check-hub", type=Path, help="核对站点目录 / compare with an existing study hub")
     mode.add_argument("--write-catalogue", action="store_true", help="生成课程目录 / regenerate pro/catalogue.json")
     parser.add_argument("--out", type=Path, help="输出目录 / output directory")
+    parser.add_argument("--site-out", type=Path, help="导出网站用发布包 / export release downloads for the site")
     parser.add_argument("--tag", help="核对发布标签 / verify the release tag")
     args = parser.parse_args()
     if args.tag is not None and not args.release:
         parser.error("--tag 需搭配 --release / --tag requires --release")
+    if args.site_out is not None and (args.check_hub or args.write_catalogue):
+        parser.error("--site-out 需搭配构建 / --site-out requires a build")
     try:
         if args.write_catalogue:
             write_atomic(ROOT / "pro/catalogue.json", catalogue_bytes(read_kit(ROOT)))
@@ -467,7 +498,7 @@ def main():
             print("已核对两门课程 / Verified both courses against the study-hub registry.")
             return
         default_out = ROOT / ("build/preview" if args.preview else "build")
-        release = build(args.out or default_out, preview=args.preview, tag=args.tag)
+        release = build(args.out or default_out, preview=args.preview, tag=args.tag, site_out=args.site_out)
     except (OSError, ValueError, BadZipFile) as exc:
         parser.exit(1, f"构建失败 / Build failed · {exc}\n")
     for kit in release["kits"]:
