@@ -4,6 +4,7 @@ import re
 import tempfile
 from pathlib import Path
 
+from .packs import load_pack
 from .portable import digest, json_bytes, local_file, write_atomic
 
 DOCUMENTS = ("TEACHER.md", "PRACTICE.md", "ANSWERS.md")
@@ -11,6 +12,12 @@ PRIMARY = ("syllabus", "slides")
 KINDS = PRIMARY + ("reference", "personal-note")
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 HEADING = re.compile(r"^## (U[1-9]\d*|Q[1-9]\d*)(?=\s|$)", re.MULTILINE)
+PEDAGOGY_TEMPLATE = (
+    "# 讲法 / Teaching approach\n\n"
+    "写一两条你认可的讲法，例如「先举例再给公式」。\n"
+    "Write one or two teaching preferences, such as “Start with an example, then give the formula.”\n\n"
+    "-\n"
+).encode("utf-8")
 
 
 def demand(condition, message):
@@ -48,12 +55,26 @@ def create_workspace(workspace, contents):
         ready.rename(workspace)
 
 
-def init(workspace, course, language, author):
-    demand(all(nonempty(v) for v in (course, language, author)), "Supply a course, language and author session")
-    scope = dict(schema=1, course=course, language=language, author_session=author, confirmed=False, sources=[], targets=[])
-    contents = dict.fromkeys((*DOCUMENTS, "pedagogy.md"), b"")
+def init(workspace, course, language, author, *, from_pack=None):
+    contents = dict.fromkeys(DOCUMENTS, b"")
+    if from_pack is None:
+        demand(all(nonempty(v) for v in (course, language, author)), "Supply a course, language and author session")
+        contents["pedagogy.md"] = PEDAGOGY_TEMPLATE
+        sources = []
+    else:
+        demand(nonempty(language) and nonempty(author), "请填写学习语言和作者会话。 / Supply a language and author session.")
+        course, sources, files = load_pack(Path(__file__).resolve().parents[1], from_pack)
+        contents.update(files)
+    scope = dict(schema=1, course=course, language=language, author_session=author,
+                 confirmed=False, sources=sources, targets=[])
     contents["scope.json"] = json_bytes(scope)
-    create_workspace(workspace, contents)
+    try:
+        create_workspace(workspace, contents)
+    except OSError as error:
+        if from_pack is not None and (workspace.exists() or workspace.is_symlink()):
+            raise FileExistsError(f"工作区 {workspace} 已存在。请选择新目录。 / "
+                                  f"Workspace {workspace} already exists. Choose a new directory.") from error
+        raise
 
 
 def demo(workspace):

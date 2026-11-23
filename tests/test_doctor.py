@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from unittest.mock import patch
 
 from tests._support import ROOT, TemporaryTestCase, cli, example
@@ -17,7 +18,7 @@ class DoctorTest(TemporaryTestCase):
         with patch.dict(os.environ, {"PATH": str(self.temp)}), \
              patch("tutormax.doctor.find_spec", return_value=None), \
              patch("tutormax.doctor.pending_updates", return_value={}), \
-             patch("tutormax.doctor.git_output", side_effect=["git version test", str(ROOT)] * 2):
+             patch("tutormax.doctor.git_output", return_value="git version test"):
             present = diagnose(ROOT, ROOT, lang="en")
             (self.temp / ("claude" + suffix)).unlink()
             (self.temp / ("codex" + suffix)).unlink()
@@ -32,6 +33,53 @@ class DoctorTest(TemporaryTestCase):
             self.assertEqual(checks[tool]["status"], "skip")
             self.assertFalse(checks[tool]["required"])
             self.assertIn("optional", checks[tool]["message"])
+
+    def test_zip_checkout_passes_without_git_metadata(self):
+        checkout = self.temp / "downloaded-zip"
+        shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns(".git", "__pycache__", "local", "build"))
+        self.assertFalse((checkout / ".git").exists())
+        tools = self.temp / "tools"
+        tools.mkdir()
+        codex = tools / ("codex.exe" if os.name == "nt" else "codex")
+        codex.write_bytes(b"")
+        codex.chmod(0o755)
+
+        with patch.dict(os.environ, {"PATH": str(tools) + os.pathsep + os.environ.get("PATH", "")}):
+            text = cli("doctor", cwd=checkout)
+            result = cli("doctor", "--json", "--lang", "en", cwd=checkout)
+        self.assertEqual(text.returncode, 0, text.stderr)
+        self.assertIn("– 要用 Git 更新，请通过 git clone 获取仓库。", text.stdout)
+        self.assertIn("– 已识别 ECON Commons 仓库。", text.stdout)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertIs(data["ok"], True)
+        checks = {check["id"]: check for check in data["checks"]}
+        for check_id in ("git", "repository"):
+            self.assertEqual(checks[check_id]["status"], "skip")
+            self.assertIs(checks[check_id]["required"], False)
+        self.assertIn("git clone", checks["git"]["message"])
+
+    def test_checkout_passes_without_git_command(self):
+        with patch("tutormax.doctor.shutil.which", return_value=None):
+            data = diagnose(ROOT, ROOT, running_in="codex")
+        self.assertIs(data["ok"], True)
+        checks = {check["id"]: check["status"] for check in data["checks"]}
+        self.assertEqual((checks["git"], checks["repository"]), ("skip", "skip"))
+
+    def test_repository_requires_both_markers(self):
+        project = self.temp / "pyproject.toml"
+        package = self.temp / "tutormax"
+        package.mkdir()
+        project.write_text('[project]\nname = "other"\n[tool.example]\nname = "tutormax"\n', encoding="utf-8")
+        with patch("tutormax.doctor.pending_updates", return_value={}):
+            wrong_project = diagnose(self.temp, self.temp, running_in="codex")
+            project.write_text('[project]\nname = "tutormax"\n', encoding="utf-8")
+            package.rmdir()
+            missing_package = diagnose(self.temp, self.temp, running_in="codex")
+        for result in (wrong_project, missing_package):
+            self.assertIs(result["ok"], False)
+            checks = {check["id"]: check["status"] for check in result["checks"]}
+            self.assertEqual(checks["repository"], "fail")
 
     def test_workspace_validation_and_missing_reports(self):
         workspace = example(self.temp)

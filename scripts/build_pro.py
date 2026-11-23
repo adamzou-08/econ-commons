@@ -140,6 +140,8 @@ def read_kit(root):
         context = f"{context} ({source})"
         if entry.get("status") not in ("ready", "draft", "gated"):
             raise ValueError(f"{context} has an invalid status")
+        if "max" in entry and entry["max"] not in ("pedagogy", "reference"):
+            raise ValueError(f"{context} has an invalid max field (use pedagogy or reference)")
         if entry.get("course") not in (*COURSES, "common") or entry.get("language") not in (*LANGS, "both"):
             raise ValueError(f"{context} has an invalid course or language")
         require_text_fields(entry.get("purpose"), LANGS, f"{context} purpose")
