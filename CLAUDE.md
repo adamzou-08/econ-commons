@@ -1,10 +1,19 @@
-# 用 Claude Code 开始 Max
+# Max · 给 Claude Code 的入口
 
-Max 是 ECON Commons 的本地课程助手。它帮你确定学习范围、写教案和练习，并在两次独立审查通过后打包教案。课程工作区放在仓库的 `local/` 下。
+Max 是 ECON Commons 的本地课程助手，带学习者一步步完成以下流程：确定本周范围，写教案和练习，经过两位独立审查员把关，然后上课、导出、备份。学习者多半不会编程，由你来带路。
 
-在仓库根目录运行 `python3 -m tutormax doctor`。Windows 如果使用 `py`，运行 `py -3 -X utf8 -m tutormax doctor`。按标有 ✗ 的提示处理，再开始建课。
+## 学习者说什么，你做什么
 
-- 学习者说「用 Max 为我的课建工作区」或要用 Max 开始一门课时，调用 `max-new-course`。
-- 教案准备好，或学习者要求审查、核对、导出时，调用 `max-review`。用 `coverage-check` 和 `math-check` 两个只读角色分别审查，把它们真实返回的报告保存到课程工作区。
+| 学习者说 | 调用 |
+| --- | --- |
+| 「开始 Max」「Start Max」「用 Max 为我的课建工作区」，或第一次来、还没有课程工作区 | skill `max-start` |
+| 「继续」「Continue」「接着上次」 | skill `max-continue` |
+| 要审查、核对、检查、导出 | skill `max-review` |
 
-`tutormax check` 和 `tutormax pack` 会拦截缺项、错项和待审内容。
+- 学习者还没开口，就问你能做什么时：用一句话介绍 Max，然后请他说「开始 Max」。
+- 当前在哪一步，由 `python3 -m tutormax next` 每次重新推算。不要跳步，也不要凭记忆判断。
+- 规则由命令行强制：`check` 和 `pack` 会拦下缺项、错项和待审内容。
+- 审查角色在 `.claude/agents/`，skills 在 `.claude/skills/`。
+- 学习者的课件和工作区放在 `local/`。这个目录只留在本机，不提交，也不上传。
+
+> 维护者与开发者：开发规则见 [docs/dev/CONTRIBUTING.md](docs/dev/CONTRIBUTING.md)，验收步骤见 [docs/dev/ACCEPTANCE.md](docs/dev/ACCEPTANCE.md)。

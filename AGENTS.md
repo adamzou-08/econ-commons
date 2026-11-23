@@ -1,19 +1,29 @@
-# 用 Codex 开始 Max
+# Max · 给 Codex 的入口
 
-Max 是 ECON Commons 的本地课程助手。它帮你确定学习范围、写教案和练习，并在两次独立审查通过后打包教案。课程工作区放在仓库的 `local/` 下。
+Max 是 ECON Commons 的本地课程助手。它带学习者走完这些步骤：确定本周范围，写教案和练习，让两位独立审查员把关，然后上课、导出、备份。学习者多半不会编程，由你来带路。
 
-在仓库根目录运行 `python3 -m tutormax doctor`。Windows 如果使用 `py`，运行 `py -3 -X utf8 -m tutormax doctor`。按标有 ✗ 的提示处理，再开始建课。
+## 学习者说什么，你做什么
 
-- 学习者说「用 Max 为我的课建工作区」或要用 Max 开始一门课时，调用 `max-new-course`，项目 skill 位于 `.agents/skills/max-new-course/SKILL.md`。
-- 教案准备好，或学习者要求审查、核对、导出时，调用 `max-review`，项目 skill 位于 `.agents/skills/max-review/SKILL.md`。分别派发 `.codex/agents/` 中的 `coverage-check` 和 `math-check` 只读角色。
+| 学习者说 | 使用 |
+| --- | --- |
+| 「开始 Max」「Start Max」「用 Max 为我的课建工作区」，或第一次来、还没有课程工作区 | skill `max-start`（`.agents/skills/max-start/SKILL.md`） |
+| 「继续」「Continue」「接着上次」 | skill `max-continue`（`.agents/skills/max-continue/SKILL.md`） |
+| 要审查、核对、检查、导出 | skill `max-review`（`.agents/skills/max-review/SKILL.md`） |
 
-项目 skills 未加载时，读 `tutormax/skills/` 下对应的 `SKILL.md`。项目角色未加载时，在仓库根目录为各角色分别取得独立审查命令，把 `local/my-course` 换成当前的工作区路径。
+- 学习者还没开口就问你能做什么时，用一句话介绍 Max，然后请他说「开始 Max」。
+- 当前在哪一步，每次都用 `python3 -m tutormax next` 重新推算。不要跳步，不要凭记忆。Windows 上如果没有 `python3`，就用 `py -3 -X utf8 -m tutormax`。
+- 规则由命令行强制执行：`check` 和 `pack` 会拦下缺项、错项和待审内容。
+- 学习者的课件和工作区放在 `local/`，只留在本机，不提交，不上传。
 
-```sh
-python3 -m tutormax request local/my-course coverage-check --codex-command
-python3 -m tutormax request local/my-course math-check --codex-command
-```
+## 未加载时的替代做法
 
-在 macOS Terminal 或 Windows Git Bash 分别运行输出的 `codex exec -s read-only` 管道，每条命令都会创建独立审查进程。把真实返回的 JSON 保存到各自的报告文件。Windows 如果使用 `py`，获取命令时用 `py -3 -X utf8 -m tutormax` 开头。
+- **项目 skills 没有加载**：直接读 `tutormax/skills/` 下对应的 `SKILL.md`。
+- **项目审查角色没有加载**：在仓库根目录为每个角色取一条独立审查命令（把 `local/my-course` 换成当前工作区），在 macOS Terminal 或 Windows Git Bash 里分别运行它输出的 `codex exec -s read-only` 管道。每条命令都会开一个独立的审查进程。把真实返回的 JSON 原样保存到各自的报告文件。
 
-项目 hooks 未加载时，启动后运行 `doctor`，提交或推送前从仓库根目录运行 `python3 scripts/privacy_check.py`（Windows 用 `py -3 -X utf8 scripts/privacy_check.py`）。`tutormax check` 和 `tutormax pack` 会拦截缺项、错项和待审内容。
+  ```sh
+  python3 -m tutormax request local/my-course coverage-check --codex-command
+  python3 -m tutormax request local/my-course math-check --codex-command
+  ```
+- **项目 hooks 没有加载**：开工后先运行 `doctor`；提交或推送前，在仓库根目录运行 `python3 scripts/privacy_check.py`。
+
+> 维护者与开发者：开发规则见 [docs/dev/CONTRIBUTING.md](docs/dev/CONTRIBUTING.md)。

@@ -38,11 +38,13 @@ irm https://chatgpt.com/codex/install.ps1 | iex
 
 ## 3. 下载仓库
 
-从 Start 菜单打开 **Git Bash**，它随 Git for Windows 安装。在 Git Bash 运行 clone 命令，预期看到 `Cloning into 'econ-commons'`。如果 GitHub 要求登录，使用已获仓库访问权限的账户。
+推荐用 git 下载，以后可以直接更新。从 Start 菜单打开 **Git Bash**（它随 Git for Windows 一起安装），运行下面的命令，预期看到 `Cloning into 'econ-commons'`。如果 GitHub 要求登录，用已经获得仓库访问权限的账户。
 
 ```sh
 git clone https://github.com/adamzou-08/econ-commons.git
 ```
+
+不想用 git 也可以：在仓库的 GitHub 页面点 **Code → Download ZIP**，解压后把文件夹改名为 `econ-commons`，再在 Git Bash 里进入这个文件夹。这样下载的仓库不能用命令更新，以后要重新下载。doctor 会给出一条黄色提示，这是正常的。
 
 ## 4. 打开工具并信任文件夹
 
@@ -52,7 +54,10 @@ git clone https://github.com/adamzou-08/econ-commons.git
 cd econ-commons
 ```
 
-启动你安装的 CLI。第一次打开时按提示登录，确认当前目录是刚才 clone 的 `econ-commons` 后信任这个文件夹。若出现项目 hooks 审批，核对来源后启用它们。
+启动你安装的 CLI。第一次打开时，先按提示登录，再确认当前目录是刚下载的 `econ-commons`，然后选择信任这个文件夹。
+
+- **Codex**：第一次还会询问是否启用本项目的 hooks。请选择启用，它们只做两件事：开工时提示进度；提交前检查你有没有把课件放进仓库。
+- **Claude Code**：信任文件夹后，hooks 会自动生效。
 
 ```sh
 claude
@@ -72,4 +77,6 @@ py -3 -X utf8 -m tutormax doctor
 
 ## 6. 对 AI 说第一句话
 
-在 Claude Code 或 Codex 的输入框说「用 Max 为我的课建工作区」。AI 会询问课程名称、授课语言和你这次想解决的问题。
+在 Claude Code 或 Codex 的输入框里输入「开始 Max」。AI 会带你一步步完成：检查环境，选路线（用现成的 ECON0010 / ECON0005 方案，或者自己的课），把课件拖进它打开的文件夹，确认范围，备课和双审，然后上课。
+
+下次打开时，说「继续」就能接着上次的进度。
