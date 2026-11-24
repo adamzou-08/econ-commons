@@ -16,11 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 PYTHON = (sys.executable, "-B", "-X", "utf8")
 LABEL = "P1.3 Quadratics"
 AUTHOR = "acceptance-fixture"
-FIRST = "local/quadratics-01"
-SECOND = "local/quadratics-02"
+COURSE = "local/quadratics"
 GOALS = ("Factor a monic quadratic", "Complete the square for a monic quadratic")
-SYLLABUS = dict(id="Outline", kind="syllabus", file="syllabus.md")
-SLIDES = dict(id="Slides", kind="slides", file="slides.md")
+SYLLABUS = dict(id="Outline", kind="syllabus", file="syllabus/syllabus.md")
+SLIDES = dict(id="Slides", kind="slides", file="slides/slides.md")
 LESSON = {
     "TEACHER.md": "## U1 Factoring\nFind two numbers with sum b and product c for x² + bx + c.\n"
                   "\n## U2 Completing the square\nAdd and subtract (b/2)² in x² + bx + c.\n",
@@ -28,7 +27,6 @@ LESSON = {
                    "\n## Q2 Completing the square\nWrite x² + 6x + 5 in vertex form.\n",
     "ANSWERS.md": "## Q1 Factoring\n(x + 2)(x + 3).\n"
                   "\n## Q2 Completing the square\n(x + 3)² − 4.\n",
-    "pedagogy.md": "# Synthetic teaching approach\nWork one example before stating the rule.\n",
 }
 REVIEW_FIXTURE = (
     "import sys\n"
@@ -101,9 +99,19 @@ class Scenario:
         return state
 
     def init(self):
-        self.cli("init", FIRST, "--course", "Synthetic algebra", "--language", "en", "--author-session", AUTHOR)
+        self.cli("init", COURSE, "--course", "Synthetic algebra", "--author-session", AUTHOR)
         self.next("自建课程后 / After creating a course", "materials", 3)
-        return self.root / FIRST
+        home = self.root / COURSE
+        write_sources(home, (SYLLABUS,))
+        self.cli("setup", COURSE, "--cadence", "topic")
+        for step in ("style", "tools", "supplements", "learner"):
+            self.cli("setup", COURSE, "--skip", step)
+        ready = self.next("完成课程设置 / Course setup complete", "pack_new", 1)
+        # Execute the language-specific command printed by next.
+        command = next(c for c in ready["commands"] if shlex.split(c)[-1] == "en")
+        self.add("选择讲解语言 / Choosing the teaching language", command)
+        self.run(shlex.split(command))
+        return home
 
     def hook(self, *options):
         output = self.cli("hook", "session-start", *options, input="{}").stdout
@@ -118,81 +126,89 @@ class Scenario:
         return context["additionalContext"]
 
     def confirm(self):
-        self.cli("confirm-scope", FIRST)
-        self.next("确认范围后 / After confirming scope", "lesson_review", 5, sub="write_lesson")
+        self.cli("confirm-scope", COURSE)
+        self.next("确认范围后 / After confirming scope", "pack_lesson", 3, sub="write_lesson")
 
-    def prepare_lesson(self):
+    def prepare_lesson(self, number="01"):
         for name, data in LESSON.items():
-            (self.root / FIRST / name).write_bytes(data.encode("utf-8"))
-        return self.next("写好教案后 / After writing the lesson", "lesson_review", 5, sub="request_reviews")
+            (self.root / COURSE / "packs" / number / name).write_bytes(data.encode("utf-8"))
+        return self.next("写好教案后 / After writing the lesson", "pack_lesson", 3, sub="request_reviews")
 
     def synthetic_review(self):
-        self.run([*PYTHON, "-c", REVIEW_FIXTURE, FIRST])
-        result = self.cli("check", FIRST)
+        self.run([*PYTHON, "-c", REVIEW_FIXTURE, COURSE])
+        result = self.cli("check", COURSE)
         self.add(SYNTHETIC, result.stdout)
         require(result.stdout.startswith("PASS "), "check 未报告 PASS / check did not report PASS")
 
 
-def set_scope(workspace, goals=GOALS, *, sources=(), label=None):
-    path = workspace / "scope.json"
+def write_sources(home, sources):
+    path = home / "course.json"
+    course = json.loads(path.read_bytes())
+    existing = {row["id"] for row in course["sources"]}
+    for row in sources:
+        if row["id"] not in existing:
+            course["sources"].append(row)
+        entries = "".join(f"{i}. {goal}\n" for i, goal in enumerate(GOALS, 1))
+        (home / "inputs" / row["file"]).write_bytes(f"# Synthetic {row['kind']}\n{entries}".encode("utf-8"))
+    path.write_bytes((json.dumps(course, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+
+
+def set_scope(home, goals=GOALS, *, sources=(), label=None, number="01"):
+    write_sources(home, sources)
+    path = home / "packs" / number / "scope.json"
     scope = json.loads(path.read_bytes())
-    scope["sources"] = list(sources)
+    scope["sources"] = [row["id"] for row in sources]
     scope["targets"] = [dict(id=f"T{i}", label=goal, refs=[dict(source=row["id"], at=str(i)) for row in sources])
                         for i, goal in enumerate(goals, 1)]
     if label is not None:
         scope["label"] = label
     path.write_bytes((json.dumps(scope, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-    entries = "".join(f"{i}. {goal}\n" for i, goal in enumerate(goals, 1))
-    for source in sources:
-        content = f"# Synthetic {source['kind']}\n\n{entries}"
-        (workspace / "inputs" / source["file"]).write_bytes(content.encode("utf-8"))
 
 
 def fresh_session(case):
-    case.next("初次打开 / First opening", "start", 0)
+    case.next("初次打开 / First opening", "course", 2)
     workspace = case.init()
     set_scope(workspace, label=LABEL)
-    case.next("填写目标后 / After writing goals", "scope", 4)
+    case.next("填写目标后 / After writing goals", "pack_scope", 2)
     case.confirm()
     state = case.prepare_lesson()
-    require(state["workspace"] == FIRST, "无参数 next 未找到已建工作区 / next did not discover the workspace")
+    require(state["workspace"] == COURSE, "无参数 next 未找到已建工作区 / next did not discover the workspace")
     for options in ((), ("--client", "codex")):
         message = case.hook(*options)
-        require("「继续」" in message and f"上次停在：{LABEL} 第 5 步 备课与审查" in message
-                and f"Last stop: {LABEL} step 5 Prepare and review" in message,
-                f"{shlex.join(('hook', 'session-start', *options))} 未提示续做这一段的第 5 步"
-                " / did not offer to resume this segment at step 5")
-    return ("无参数 next 找到工作区，两种 hook 都显示续做提示、段名和第 5 步。"
-            " / Both hooks offer to resume the discovered segment at step 5.")
+        require("「出一个包」或「继续」" in message and "Pack 01" in message and LABEL in message,
+                "hook 应给出当前包和继续提示。 / The hook should name the current pack and offer to resume.")
+    return "两种 hook 均指向第 01 包。 / Both hooks identify the current pack."
 
 
 def changed_slides(case):
     workspace = case.init()
     set_scope(workspace, sources=(SLIDES,))
-    case.next("登记课件和目标后 / After registering slides and goals", "scope", 4)
+    case.next("登记课件和目标后 / After registering slides and goals", "pack_scope", 2)
     case.confirm()
     case.prepare_lesson()
     case.synthetic_review()
-    case.next("课件改动前 / Before changing slides", "teach", 6)
+    case.next("等待导出 / Ready to export", "pack_export", 4)
+    case.cli("pack", COURSE)
+    case.next("课件改动前 / Before changing slides", "pack_teach", 5)
 
     slides = "inputs/" + SLIDES["file"]
     with (workspace / slides).open("ab") as stream:
         stream.write(b"\nRevised synthetic slide text.\n")
-    state = case.next("课件改动后 / After changing slides", "scope", 4, status="stale")
+    state = case.next("课件改动后 / After changing slides", "pack_scope", 2, status="stale")
     require(state["changed"] == [slides], f"changed 应只列出 / should only list {slides}: {state['changed']!r}")
-    failure = case.cli("check", FIRST, expected=1)
+    failure = case.cli("check", COURSE, expected=1)
     case.add("改课件后的 check / check after the slide change", failure.stdout + failure.stderr)
     require("confirm-scope" in failure.stderr, "check 未要求重新确认范围 / check did not require scope confirmation")
-    return (f"改动 `{slides}` 后，next 列出该文件并回到第 4 步（`stale`），check 要求重新确认。"
-            " / The changed slides returned to step 4 (stale) and blocked check until reconfirmation.")
+    return (f"改动 `{slides}` 后，next 列出该文件并回到范围确认（`stale`），check 要求重新确认。"
+            " / The changed slides returned to scope confirmation (stale) and blocked check until reconfirmation.")
 
 
 def goals_only(case):
     workspace = case.init()
     set_scope(workspace, GOALS[:1])
-    case.next("只填一条目标后 / After writing one goal", "scope", 4)
+    case.next("只填一条目标后 / After writing one goal", "pack_scope", 2)
     case.confirm()
-    return "一条目标即可确认范围并进入第 5 步。 / One goal without materials was enough to confirm scope and reach step 5."
+    return "这一包只选学习目标即可确认范围。 / A pack with one goal and no selected sources can confirm its scope."
 
 
 def no_git(case):
@@ -204,7 +220,7 @@ def no_git(case):
     require(diagnosis["ok"] is True and repository.get("status") == "skip" and repository.get("required") is False,
             f"doctor 应把无 Git 的仓库列作可选警告 / doctor should treat the Git-less checkout as optional: {repository!r}")
     require("codex" in diagnosis["ai_tools"], "doctor 未找到测试用 Codex / doctor did not find the Codex fixture")
-    case.next("无工作区时 / Without a workspace", "start", 0)
+    case.next("无工作区时 / Without a workspace", "course", 2)
     require("「开始 Max」" in case.hook("--client", "codex"), "hook 未给出「开始 Max」 / hook did not offer Start Max")
     require((case.root / "AGENTS.md").is_file(), "缺少 / Missing AGENTS.md")
     for skill in ("max-start", "max-continue"):
@@ -220,59 +236,49 @@ def no_git(case):
 def two_segments(case):
     first = case.init()
     set_scope(first, sources=(SYLLABUS, SLIDES), label=LABEL)
-    case.next("登记大纲、课件和目标后 / After registering the syllabus, slides and goals", "scope", 4)
+    case.next("登记大纲、课件和目标后 / After registering the syllabus, slides and goals", "pack_scope", 2)
     case.confirm()
     case.prepare_lesson()
     case.synthetic_review()
-    case.next("审查通过后 / After loading the synthetic reviews", "teach", 6)
-
+    case.next("审查通过后 / After loading the synthetic reviews", "pack_export", 4)
     for unit, item, result in (("U1", "Q1", "correct"), ("U2", "Q2", "partial")):
-        case.cli("record", FIRST, "--unit", unit, "--item", item, "--kind", "attempt", "--result", result,
+        case.cli("record", COURSE, "--unit", unit, "--item", item, "--kind", "attempt", "--result", result,
                  "--first-try", "--note", "Synthetic answer")
-    progress = json.loads(case.cli("progress", FIRST, "--json").stdout)
+    progress = json.loads(case.cli("progress", COURSE, "--json").stdout)
     units = [(row["unit"], row["status"]) for row in progress["units"]]
-    require(units == [("U1", "mastered"), ("U2", "consolidate")], f"第一段进度 / First segment progress: {units!r}")
-    case.next("记录作答后 / After recording attempts", "teach", 6)
-    archive = case.cli("pack", FIRST).stdout
+    require(units == [("U1", "mastered"), ("U2", "consolidate")], f"第一包进度 / First pack progress: {units!r}")
+    archive = case.cli("pack", COURSE).stdout.strip()
     case.add("pack", archive)
-    require((case.root / archive.strip()).is_file(), "pack 未生成导出文件 / pack did not create the export")
-    exported = case.next("导出后 / After exporting", "teach", 6)
-    suggestion = exported["next_segment"]
-    command = shlex.split(suggestion["command"])
-    wanted = [Path(sys.executable).as_posix(), "-m", "tutormax", "init", SECOND,
-              "--continue-from", FIRST, "--author-session", AUTHOR]
-    require(suggestion["workspace"] == SECOND and command == wanted,
-            f"续建命令 / Unexpected continuation command: {suggestion!r}")
-    case.add("运行续建命令 / Running the continuation command", case.run(command).stdout)
+    original = (case.root / archive).read_bytes()
+    case.next("导出后 / After exporting", "pack_teach", 5)
 
-    state = case.next("第二段 / Second segment", "scope", 4, workspace=SECOND)
-    carry = state["carry_over"]
-    units = [(row["unit"], row["status"]) for row in carry["units"]]
-    require(carry["available"] is True and carry["untouched"] == [] and units == [("U2", "consolidate")],
-            f"第二段应只提醒巩固 U2 / Second segment should carry over only U2: {carry!r}")
-    second = case.root / SECOND
-    scope = json.loads((second / "scope.json").read_bytes())
-    settings = json.loads((second / "progress.json").read_bytes())
-    require(scope["sources"] == [SYLLABUS] and not (second / "inputs" / SLIDES["file"]).exists(),
-            "第二段应只保留大纲登记和文件 / Only the syllabus should be registered and copied")
-    require(scope["language"] == settings["language"] == "en", "第二段未沿用语言 / Language was not carried over")
-    for name in ("inputs/" + SYLLABUS["file"], "pedagogy.md"):
-        require((first / name).read_bytes() == (second / name).read_bytes(), f"第二段未完整复制 / Copy differs: {name}")
+    case.cli("new-pack", COURSE, "--language", "zh")
+    state = case.next("第二包 / Second pack", "pack_scope", 2)
+    scope = json.loads((first / "packs/02/scope.json").read_bytes())
+    require(scope["language"] == "zh" and state["pack_id"] == "02", "第二包需要自己的语言 / Check pack 02's language")
+    set_scope(first, GOALS[:1], number="02")
+    case.confirm()
+    case.prepare_lesson("02")
+    case.synthetic_review()
+    case.next("第二包待导出 / Export the second pack", "pack_export", 4)
+    case.cli("pack", COURSE)
+    case.next("第二包可上课 / Study the second pack", "pack_teach", 5)
+    require(json.loads(case.cli("progress", COURSE, "--pack", "01", "--json").stdout) == progress
+            and (case.root / archive).read_bytes() == original,
+            "第一包记录或 ZIP 有变化 / Pack 01 progress or ZIP changed")
     catalogue = json.loads((case.root / "pro/catalogue.json").read_bytes())
     expected = [dict(id=key, code=row["code"], title=row["title"]) for key, row in sorted(catalogue.items())]
     case.add("next --json 中的 packs / packs from next --json", json.dumps(state["packs"], ensure_ascii=False, indent=2))
     require(state["packs"] == expected, "packs 与课程包目录不同 / packs differs from the catalogue")
-    return ("成功导出第一段。第二段到第 4 步，仅有 U2 需要巩固，沿用大纲、语言和讲法，课程包清单齐全。"
-            " / The export and continuation worked. Only U2 needs consolidation. The syllabus, language, "
-            "teaching approach and pack list were verified.")
+    return "两包分别用英语和中文导出，第一包的作答和 ZIP 均可复核。 / Both packs exported with separate languages and records."
 
 
 CHECKS = (
     ("fresh-session", "全新会话续做 / Resume in a fresh session", fresh_session),
-    ("changed-slides", "换课件退回第 4 步 / Changed slides return to step 4", changed_slides),
-    ("goals-only", "自建课程走到第 4 步 / Reach step 4 with a learning goal", goals_only),
+    ("changed-slides", "换课件须重确认 / Changed slides require confirmation", changed_slides),
+    ("goals-only", "按学习目标定范围 / Confirm scope from a learning goal", goals_only),
     ("no-git", "没有 Git 的复制品 / A copy without Git", no_git),
-    ("two-segments", "两段流程 / Two segments", two_segments),
+    ("two-segments", "连续出两包 / Two lesson packs", two_segments),
 )
 
 

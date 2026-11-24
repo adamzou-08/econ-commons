@@ -1,5 +1,4 @@
 import json
-import shutil
 from fractions import Fraction
 
 from tests._support import ROOT, TemporaryTestCase, cli, example, save
@@ -8,25 +7,28 @@ from tests._support import ROOT, TemporaryTestCase, cli, example, save
 class WorkspaceTest(TemporaryTestCase):
     def test_init_and_demo_preserve_existing_workspace(self):
         self.assertEqual(cli("init", self.temp / "new", "--course", "Archive studies", "--author-session", "alice").returncode, 0)
-        before = (self.temp / "new/scope.json").read_bytes()
-        self.assertNotEqual(cli("demo", self.temp / "new").returncode, 0)
-        self.assertEqual(before, (self.temp / "new/scope.json").read_bytes())
-        pedagogy = (self.temp / "new/pedagogy.md").read_text(encoding="utf-8")
-        self.assertIn("写一两条你认可的讲法，例如「先举例再给公式」", pedagogy)
-        self.assertTrue(pedagogy.endswith("\n\n-\n"))
-        self.assertFalse((self.temp / "new/pack.json").exists())
-        self.assertIn("Confirm", cli("check", self.temp / "new").stderr)
+        home = self.temp / "new"
+        before = (home / "course.json").read_bytes()
+        self.assertNotEqual(cli("demo", home).returncode, 0)
+        self.assertEqual(before, (home / "course.json").read_bytes())
+        self.assertFalse((home / "scope.json").exists())
+        self.assertFalse((home / "pack.json").exists())
+        self.assertFalse((home / "pedagogy/TEACHING_SKILL.md").exists())
+        self.assertEqual(list((home / "packs").iterdir()), [])
+        self.assertIn("new-pack", cli("check", home).stderr)
         self.assertEqual(cli("demo", self.temp / "second").returncode, 0)
-        self.assertEqual(list((self.temp / "second/reviews").iterdir()), [])
+        self.assertEqual(list((self.temp / "second/packs/01/reviews").iterdir()), [])
 
     def test_source_paths_anchors_and_answer_ids_validated(self):
         ws = example(self.temp)
-        scope = json.loads((ws / "scope.json").read_bytes())
-        scope["sources"][0]["file"] = "../TEACHER.md"
-        save(ws / "scope.json", scope)
+        path = ws / "course.json"
+        original = path.read_bytes()
+        course = json.loads(original)
+        course["sources"][0]["file"] = "../TEACHER.md"
+        save(path, course)
         self.assertNotEqual(cli("request", ws, "coverage-check").returncode, 0)
-        shutil.copyfile(ROOT / "examples/probability/scope.json", ws / "scope.json")
-        with (ws / "PRACTICE.md").open("a", encoding="utf-8") as handle:
+        path.write_bytes(original)
+        with (ws / "packs/01/PRACTICE.md").open("a", encoding="utf-8") as handle:
             handle.write("\n## Q3 Extra problem\n")
         self.assertIn("Q IDs must match", cli("request", ws, "coverage-check").stderr)
 
@@ -46,15 +48,16 @@ class WorkspaceTest(TemporaryTestCase):
 
 class ScopeConfirmationTests(TemporaryTestCase):
     def test_check_needs_a_fresh_confirmation_after_materials_change(self):
+        from tutormax.course import select_pack
         from tutormax.workspace import confirm_scope, demo, lesson
         workspace = self.temp / "probability"
         demo(workspace)
-        confirm_scope(workspace)
-        lesson(workspace)
-        slides = workspace / "inputs" / "slides.md"
+        confirm_scope(select_pack(workspace))
+        lesson(select_pack(workspace))
+        slides = workspace / "inputs/slides/slides.md"
         slides.write_text(slides.read_text(encoding="utf-8") + "\nAn extra slide.\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "confirm-scope"):
-            lesson(workspace)
-        confirm_scope(workspace)
-        lesson(workspace)
+            lesson(select_pack(workspace))
+        confirm_scope(select_pack(workspace))
+        lesson(select_pack(workspace))
 

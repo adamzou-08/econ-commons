@@ -6,10 +6,11 @@ import sys
 from importlib.util import find_spec
 from pathlib import Path
 
-from .portable import json_bytes
+from .course import DIRECTORIES, course_manifest, demand, pack_ids, read_course, select_pack
+from .portable import json_bytes, local_path
 from .review import ROLES, review_path
 from .sync import pending_updates
-from .workspace import read_scope, scope_inputs
+from .workspace import confirmation_inputs, read_scope, recorded_confirmation, scope_inputs
 
 
 def git_output(git, cwd, *args):
@@ -32,21 +33,26 @@ def missing_reviews(workspace):
 
 
 def inspect_workspace(workspace):
-    confirmed = None
-    issue = None
+    details = dict(path=str(workspace), course_valid=False, pack_id=None, scope_valid=None,
+                   confirmed=None, missing_reports=[])
     try:
-        raw_scope, scope = read_scope(workspace)
-        flag = scope.get("confirmed")
-        if isinstance(flag, bool):
-            confirmed = flag
-        scope_inputs(workspace, raw_scope, scope)
+        _, course = read_course(workspace)
+        for folder in DIRECTORIES:
+            demand(local_path(workspace, folder).is_dir(), f"找不到课程目录 / Missing course folder: {folder}")
+        course_manifest(workspace, course)
+        ids = pack_ids(workspace)
+        details["course_valid"] = True
+        if ids:
+            pack = select_pack(workspace, ids[-1], data=course)
+            details.update(pack_id=pack.path.name, scope_valid=False,
+                           missing_reports=[f"packs/{pack.path.name}/{name}" for name in missing_reviews(pack.path)])
+            raw, scope = read_scope(pack)
+            sources, _, _, _, hashes = scope_inputs(pack, raw, scope)
+            details.update(scope_valid=True, confirmed=scope["confirmed"] and
+                           recorded_confirmation(pack, scope) == confirmation_inputs(scope, sources, hashes, legacy=pack.legacy))
     except (ValueError, OSError) as error:
-        issue = str(error)
-    return {
-        "path": str(workspace), "scope_valid": issue is None, "confirmed": confirmed,
-        "missing_reports": missing_reviews(workspace),
-    }, issue
-
+        return details, str(error)
+    return details, None
 
 def available_module(name):
     try:
@@ -165,24 +171,25 @@ def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
     details = None
     if workspace is not None:
         details, scope_issue = inspect_workspace(workspace)
-        if scope_issue is None:
-            add("scope", True, "scope.json 合法。", "scope.json is valid.")
+        if details["course_valid"]:
+            add("course", True, "课程主页可用。", "The course home is ready.")
         else:
-            add("scope", False, f"参照示例修正 scope.json。（{scope_issue}）",
-                f"Use the example to fix scope.json. ({scope_issue})")
-        if details["confirmed"] is True:
-            add("confirmed", True, "学习者已确认范围（confirmed 为 true）。", "Learner scope is confirmed (confirmed is true).")
-        else:
-            add("confirmed", False, "和学习者确认范围，再把 scope.json 的 confirmed 设为 true。",
-                "Confirm the scope with the learner, then set confirmed to true in scope.json.")
-        missing = details["missing_reports"]
-        if missing:
-            paths = ", ".join(missing)
-            add("reviews", False, f"缺少 {paths}。按 max-review 取得独立审查报告并保存到这些位置。",
-                f"Missing {paths}. Use max-review to get independent reviews and save them at those paths.")
-        else:
-            add("reviews", True, "两份报告文件齐全，按 max-review 核对内容。",
-                "Both report files are present. Use max-review to verify their contents.")
+            add("course", False, f"请检查课程主页。{scope_issue}", f"Check the course home. {scope_issue}")
+        if details["pack_id"]:
+            prefix = f"packs/{details['pack_id']}/"
+            if scope_issue is None:
+                add("scope", True, f"{prefix}scope.json 合法。", f"{prefix}scope.json is valid.")
+            else:
+                add("scope", False, f"请检查 {prefix}scope.json。{scope_issue}", f"Check {prefix}scope.json. {scope_issue}")
+            add("confirmed", details["confirmed"], "学习范围已确认。" if details["confirmed"] else "请核对范围并运行 confirm-scope。",
+                "Learner scope is confirmed." if details["confirmed"] else "Confirm the scope with confirm-scope.")
+            missing = details["missing_reports"]
+            if missing:
+                paths = ", ".join(missing)
+                add("reviews", False, f"请取得两份独立审查并补齐 {paths}。", f"Request independent reviews and save {paths}.")
+            else:
+                add("reviews", True, "两份报告文件齐全，按 max-review 核对内容。",
+                    "Both report files are present. Use max-review to verify their contents.")
 
     return {"schema": 1, "ok": all(row["status"] != "fail" for row in checks),
             "checks": checks, "ai_tools": tools, "workspace": details}

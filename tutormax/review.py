@@ -5,8 +5,9 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
+from .course import DOCUMENTS, STYLE, demand, nonempty, select_pack, validate_ids
 from .portable import json_bytes, local_file
-from .workspace import DOCUMENTS, citations, demand, lesson, nonempty, validate_ids
+from .workspace import citations, lesson
 
 ROLES = ("coverage-check", "math-check")
 
@@ -25,21 +26,28 @@ def template(bundle, role):
     return report
 
 
-def review_request(workspace, role):
-    bundle = lesson(workspace)
+def review_request(workspace, role, pack_id=None):
+    pack = select_pack(workspace, pack_id)
+    bundle = lesson(pack)
+    folder = pack.path.relative_to(pack.home)
+    styles = [name for name in (STYLE, "pedagogy.md") if name in bundle["fingerprints"]]
+    report = template(bundle, role)
+    report["fingerprints"] = bundle["fingerprints"]
     return {
-        "workspace": str(workspace), "basis": bundle["basis"], "scope": "scope.json",
+        "workspace": str(pack.home), "course_file": "course.json", "pack_id": pack.path.name, "basis": bundle["basis"],
+        "scope": (folder / "scope.json").as_posix(), "sources": list(bundle["sources"].values()),
         "source_files": {key: "inputs/" + source["file"] for key, source in bundle["sources"].items()},
-        "documents": list(DOCUMENTS), "instructions": f".claude/agents/{role}.md",
-        "report": template(bundle, role),
+        "documents": [(folder / name).as_posix() for name in DOCUMENTS], "pedagogy": styles,
+        "instructions": f".claude/agents/{role}.md", "report": report,
     }
 
 
-def request_output(workspace, role, output_format):
-    request = review_request(workspace, role)
+def request_output(workspace, role, output_format, pack_id=None):
+    pack = select_pack(workspace, pack_id)
+    request = review_request(pack, role)
     if output_format == "codex-command":
         prompt = shlex.join([Path(sys.executable).as_posix(), "-X", "utf8", "-m", "tutormax", "request", "--codex-prompt",
-                             "--", str(workspace), role])
+                             "--pack", pack.path.name, "--", str(pack.home), role])
         return prompt + " | codex exec -s read-only --ephemeral -\n"
     data = json_bytes(request).decode("utf-8")
     if output_format == "codex-prompt":
@@ -62,7 +70,7 @@ def reviewed(bundle, role, data):
     demand(isinstance(data, dict) and data.get("schema") == 1 and data.get("role") == role, f"{role}: wrong report type")
     demand(data.get("snapshot") == bundle["snapshot"], f"{role}: stale report; request a new review")
     reviewer = data.get("reviewer_session")
-    demand(nonempty(reviewer) and reviewer.strip().casefold() != bundle["scope"]["author_session"].strip().casefold(),
+    demand(nonempty(reviewer) and reviewer.strip().casefold() != bundle["course"]["author_session"].strip().casefold(),
            f"{role}: supply an independent reviewer session")
     demand(data.get("verdict") == "pass" and data.get("unresolved") == [], f"{role}: unresolved or pending")
     rows = validate_ids(data.get("items"), role)
@@ -96,7 +104,7 @@ def verify(workspace, bundle):
             demand(session not in sessions, "Coverage and correctness need separate reviewer sessions")
             sessions.add(session)
             reports[role] = data
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             errors.append(str(exc))
     demand(not errors, " | ".join(errors))
     return reports

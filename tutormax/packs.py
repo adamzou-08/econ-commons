@@ -35,7 +35,7 @@ def load_pack(root, pack_id):
     course = kit["courses"][pack_id]
     files = {}
     destinations = set()
-    sources, teaching_files, pending = [], [], []
+    sources, pending = [], []
     for entry in kit["entries"]:
         kind = entry.get("max")
         if kind is None or entry["course"] not in ("common", pack_id):
@@ -46,7 +46,7 @@ def load_pack(root, pack_id):
         if entry["status"] != "ready":
             continue
 
-        path = f"pedagogy/{name}" if kind == "pedagogy" else f"inputs/reference/{name}"
+        path = f"pedagogy/{name}" if kind == "pedagogy" else f"inputs/references/{name}"
         if path.casefold() in destinations:
             raise ValueError(f"课程包中的文件重名 / Duplicate file name in the pack: {path}")
         destinations.add(path.casefold())
@@ -59,10 +59,8 @@ def load_pack(root, pack_id):
             except (OSError, ValueError) as error:
                 raise ValueError(f"课程包文件缺失或无法读取 / Pack file is missing or unreadable · {relative}") from error
         files[path] = data
-        if kind == "pedagogy":
-            teaching_files.append(path)
-        else:
-            sources.append({"id": f"R{len(sources) + 1}", "kind": "reference", "file": f"reference/{name}"})
+        if kind == "reference":
+            sources.append({"id": f"R{len(sources) + 1}", "kind": "reference", "file": f"references/{name}"})
 
     files["pack.json"] = json_bytes({
         "id": pack_id,
@@ -71,12 +69,4 @@ def load_pack(root, pack_id):
         "files": {path: {"sha256": digest(data)} for path, data in files.items()},
         "pending": pending,
     })
-    files["pedagogy.md"] = "\n".join([
-        "# 讲法 / Teaching approach", "",
-        "这里列出从课程包引入的讲法。你可以在本页补充自己的偏好。",
-        "This page lists teaching materials from the course pack. Add your own preferences on this page.",
-        "", "## 引入的文件 / Imported files", "",
-        *(f"- `{path}`" for path in teaching_files),
-        "", "## 我自己的补充 / My additions", "",
-    ]).encode("utf-8")
     return course["title"], sources, files

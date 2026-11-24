@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 from .doctor import missing_reviews
-from .guide import TITLES, next_step
+from .guide import CYCLE, TITLES, next_step
 from .sync import ROOT
-from .workspace import demand, optional_metadata
+from .course import demand
 
 
 SHELL_SEPARATORS = ";&|()\n"
@@ -62,22 +62,30 @@ def needs_privacy_check(command):
 def startup_summary(cwd, client=None):
     guide = next_step(ROOT, cwd, running_in=client)
     current = guide["current"]
-    if current["id"] == "start":
-        return '第一次使用：对我说「开始 Max」。 / First time? Say "Start Max".'
-    title, n = TITLES[current["id"]], current["n"]
     name = guide["workspace"]
-    label = guide["label"]
-    # The guide uses the directory name as a fallback when no label was set.
-    saved_label = optional_metadata(cwd / name, "scope.json").get("label") if name else None
-    prefix = f"{label} " if isinstance(saved_label, str) and saved_label.strip() == label else ""
-    summary = (f'对我说「继续」。上次停在：{prefix}第 {n} 步 {title["zh"]}。 / '
-               f'Say "Continue". Last stop: {prefix}step {n} {title["en"]}.')
+    if not name and not guide.get("workspaces"):
+        return '第一次使用：对我说「开始 Max」。 / First time? Say "Start Max".'
+    step = current["id"]
+    if step == "migrate":
+        return f"请迁移旧工作区 / Migrate the old workspace · {guide['commands'][0]}"
+    if step in CYCLE:
+        summary = '说「出一个包」或「继续」。 / Say "Create a pack" or "Continue".'
+    else:
+        n = current["n"]
+        title = TITLES[step]
+        summary = f'继续设置：第 {n}/8 步 {title["zh"]}。 / Continue setup · Step {n}/8 {title["en"]}.'
     if guide.get("workspaces"):
-        names = ", ".join(guide["workspaces"])
-        return f"{summary}\n请选择课程 / Choose a course · {names}"
-    missing = missing_reviews(cwd / name)
-    details = " 缺少 / missing " + ", ".join(missing) if missing else ""
-    return f"{summary}\n{name}{details}"
+        return summary + "\n请选择课程 / Choose a course · " + ", ".join(guide["workspaces"])
+    summary += "\n" + name
+    number = guide["pack_id"]
+    if number:
+        summary += f" · 第 {number} 包 / Pack {number}"
+        if guide["label"] != f"第 {number} 包":
+            summary += " · " + guide["label"]
+        missing = missing_reviews(cwd / name / "packs" / number)
+        if missing:
+            summary += " · 缺少 / missing " + ", ".join(missing)
+    return summary
 
 
 def block(message):

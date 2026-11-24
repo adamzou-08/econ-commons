@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from zipfile import ZipFile
 
 from scripts import build_pro
-from tests._support import ROOT, TemporaryTestCase, cli, copy_max_sources, save
+from tests._support import ROOT, TemporaryTestCase, cli, copy_max_sources, save, start_pack
 
 
 class PackInitTest(TemporaryTestCase):
@@ -16,8 +16,7 @@ class PackInitTest(TemporaryTestCase):
         for cid, language in (("econ0005", "zh"), ("econ0010", "en")):
             with self.subTest(course=cid):
                 workspace = self.temp / cid
-                options = ("--language", language) if language == "en" else ()
-                result = cli("init", workspace, "--from-pack", cid, "--author-session", "test-author", *options)
+                result = cli("init", workspace, "--from-pack", cid, "--author-session", "test-author")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 manifest = json.loads((workspace / "pack.json").read_bytes())
                 self.assertEqual((manifest["id"], manifest["version"]), (cid, kit["version"]))
@@ -37,22 +36,27 @@ class PackInitTest(TemporaryTestCase):
                         if name.startswith("06_教学方法/") or name in pedagogy_names:
                             expected[f"pedagogy/{name}"] = archive.read(member)
                         elif name.startswith(("07_", "08_", "09_公式表_", "10_章节笔记/")):
-                            expected[f"inputs/reference/{name}"] = archive.read(member)
+                            expected[f"inputs/references/{name}"] = archive.read(member)
                 copied = {p.relative_to(workspace).as_posix(): p.read_bytes() for folder in ("inputs", "pedagogy")
                           for p in (workspace / folder).rglob("*") if p.is_file()}
+                style = copied.pop("pedagogy/TEACHING_SKILL.md")
+                self.assertEqual(style, copied["pedagogy/11_TEACHING_SKILL.md"])
                 self.assertEqual(copied, expected)
                 self.assertEqual(manifest["files"], {name: {"sha256": hashlib.sha256(data).hexdigest()}
                                                      for name, data in copied.items()})
-                guide = (workspace / "pedagogy.md").read_text(encoding="utf-8")
-                self.assertIn("- `pedagogy/06_教学方法/讲法总纲.md`", guide)
-                self.assertTrue(guide.endswith("## 我自己的补充 / My additions\n"))
-
-                scope = json.loads((workspace / "scope.json").read_bytes())
-                self.assertEqual(scope["course"], kit["courses"][cid]["title"])
-                self.assertEqual((scope["language"], scope["author_session"]), (language, "test-author"))
+                course = json.loads((workspace / "course.json").read_bytes())
+                self.assertEqual(course["course"], kit["courses"][cid]["title"])
+                self.assertEqual((course["route"], course["author_session"]), ("ready-made:" + cid, "test-author"))
+                self.assertNotIn("language", course)
+                self.assertEqual(course["pedagogy_confirmed"]["sha256"], hashlib.sha256(style).hexdigest())
+                self.assertEqual(course["setup"]["style"], "done")
+                self.assertFalse((workspace / "scope.json").exists())
+                self.assertEqual(list((workspace / "packs").iterdir()), [])
+                scope = json.loads((start_pack(workspace, language) / "scope.json").read_bytes())
+                self.assertEqual(scope["language"], language)
                 self.assertIs(scope["confirmed"], False)
                 self.assertEqual(scope["targets"], [])
-                sources = scope["sources"]
+                sources = course["sources"]
                 self.assertTrue(all(source["kind"] == "reference" for source in sources))
                 self.assertEqual(len({source["id"] for source in sources}), len(sources))
                 self.assertCountEqual(["inputs/" + source["file"] for source in sources],
@@ -99,19 +103,24 @@ class PackInitTest(TemporaryTestCase):
         self.assertEqual(created.returncode, 0, created.stderr)
         check = cli("check", workspace)
         self.assertEqual(check.returncode, 1)
-        self.assertIn("Confirm the scope", check.stderr)
+        self.assertIn("new-pack", check.stderr)
 
-        scope_path = workspace / "scope.json"
-        scope = json.loads(scope_path.read_bytes())
+        course_path = workspace / "course.json"
+        course = json.loads(course_path.read_bytes())
         for primary in ("syllabus", "slides"):
-            file = f"{primary}.md"
+            file = f"{primary}/{primary}.md"
             (workspace / "inputs" / file).write_bytes(b"# Conditional probability\n")
-            scope["sources"].append({"id": primary, "kind": primary, "file": file})
-        scope.update(confirmed=True, targets=[{"id": "T1", "label": "Conditional probability",
-                                               "refs": [{"source": "slides", "at": "1"}]}])
+            course["sources"].append({"id": primary, "kind": primary, "file": file})
+        save(course_path, course)
+        directory = start_pack(workspace)
+        scope_path = directory / "scope.json"
+        scope = json.loads(scope_path.read_bytes())
+        scope.update(sources=[s["id"] for s in course["sources"]],
+                     targets=[{"id": "T1", "label": "Conditional probability", "refs": [{"source": "slides", "at": "1"}]}])
         save(scope_path, scope)
+        self.assertEqual(cli("confirm-scope", workspace).returncode, 0)
         for name, heading in (("TEACHER.md", "U1"), ("PRACTICE.md", "Q1"), ("ANSWERS.md", "Q1")):
-            (workspace / name).write_bytes(f"## {heading} Conditional probability\n".encode("utf-8"))
+            (directory / name).write_bytes(f"## {heading} Conditional probability\n".encode("utf-8"))
 
         for role in ("coverage-check", "math-check"):
             with self.subTest(role=role):
@@ -121,5 +130,8 @@ class PackInitTest(TemporaryTestCase):
                 self.assertEqual(data["basis"], "syllabus+slides")
                 self.assertEqual(data["report"]["verdict"], "pending")
                 self.assertEqual(data["source_files"], {source["id"]: "inputs/" + source["file"]
-                                                        for source in scope["sources"]})
-                self.assertTrue(all((workspace / path).is_file() for path in data["source_files"].values()))
+                                                        for source in course["sources"]})
+                self.assertEqual(data["pedagogy"], ["pedagogy/TEACHING_SKILL.md"])
+                self.assertEqual(data["workspace"], str(workspace))
+                for path in [data["scope"], *data["source_files"].values(), *data["documents"], *data["pedagogy"]]:
+                    self.assertTrue((workspace / path).is_file(), path)

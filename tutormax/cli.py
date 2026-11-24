@@ -5,17 +5,19 @@ from pathlib import Path
 
 from . import __version__
 from .backup import backup_workspace, list_backups, restore_workspace
+from .course import OPTIONAL, init, new_pack, select_pack, setup
 from .doctor import doctor_command
 from .guide import next_command
 from .hooks import hook_command
 from .learner import progress_command, record_command
 from .pack import pack
 from .pedagogy import pedagogy_command
-from .progress import guide_request_output
-from .review import ROLES, verify
+from .portable import local_path
+from .migrate import legacy_pack, migrate
+from .review import ROLES, request_output, verify
 from .sync import ROOT, sync_command
 from .tools import animate_command, sym_check_command, tools_command
-from .workspace import confirm_scope, demo, init, lesson
+from .workspace import confirm_scope, demo, lesson
 
 
 def run_backup(args):
@@ -41,23 +43,11 @@ def run_backup(args):
     return 0
 
 
-def run_init(args):
-    continued = init(args.workspace, args.course, args.language, args.author_session,
-                     from_pack=args.from_pack, continue_from=args.continue_from)
-    if continued is None:
-        print(f"Created {args.workspace}; draft scope and lesson, then request both reviews.")
-        return 0
-
-    print(f"已创建这一段 / Created this segment · {args.workspace}")
-    print(f"课程 / Course · {continued['course']}")
-    print(f"语言 / Language · {continued['language']}")
-    print(f"带过来的讲法文件数 / Teaching files copied · {continued['teaching_files']}")
-    for source in continued["sources"]:
-        print(f"带过来的来源 / Copied source · {source['id']} · {source['file']}")
-    if continued["slides"]:
-        print("留在上一段的课件 / Slides kept in the previous segment · " + ", ".join(continued["slides"]))
-    print("接下来放这一段的课件，再定这一段学什么。 / Add the slides for this segment, then decide what to study.")
-    return 0
+class RemovedInitOption(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        if option_string == "--language":
+            parser.error("请用 new-pack --language 为每一包选语言。 / Choose the language with new-pack --language.")
+        parser.error("请用 new-pack 在同一门课里开下一包。 / Start the next lesson with new-pack.")
 
 
 def main():
@@ -67,9 +57,7 @@ def main():
 
     parser = argparse.ArgumentParser(prog="tutormax", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
-    sub = parser.add_subparsers(dest="action", required=True,
-                                metavar="{doctor,init,next,record,progress,pedagogy,confirm-scope,demo,request,check,pack,"
-                                        "backup,restore,sync,hook,tools,sym-check,animate}")
+    sub = parser.add_subparsers(dest="action", required=True)
     create = sub.add_parser("init")
     create.add_argument("workspace", type=Path)
     route = create.add_mutually_exclusive_group(required=True)
@@ -77,10 +65,22 @@ def main():
     route.add_argument("--from-pack", metavar="COURSE_ID",
                        help="导入现成课程包，可选的 id 见 next --json 的 packs / "
                             "Import a ready-made course pack; see packs in next --json for the ids")
-    route.add_argument("--continue-from", type=Path, metavar="WORKSPACE",
-                       help="沿用上一段的课程设置和讲法 / Use the previous segment’s course settings and teaching approach")
-    create.add_argument("--language")
+    for removed in ("--language", "--continue-from"):
+        create.add_argument(removed, action=RemovedInitOption, help=argparse.SUPPRESS)
     create.add_argument("--author-session", required=True)
+    configure = sub.add_parser("setup", help="保存课程设置 / Save course settings")
+    configure.add_argument("workspace", type=Path)
+    configure.add_argument("--cadence", choices=("weekly", "topic"))
+    configure.add_argument("--exam-date", metavar="YYYY-MM-DD")
+    outcome = configure.add_mutually_exclusive_group()
+    outcome.add_argument("--done", choices=("supplements", "learner"))
+    outcome.add_argument("--skip", choices=OPTIONAL)
+    new = sub.add_parser("new-pack", help="按语言新建课程包 / Create a lesson pack in the selected language")
+    new.add_argument("workspace", type=Path)
+    new.add_argument("--language", required=True, choices=("zh", "en"))
+    new.add_argument("--label")
+    migration = sub.add_parser("migrate", help="迁移旧工作区 / Migrate a v1 workspace")
+    migration.add_argument("workspace", type=Path)
     guide = sub.add_parser("next", help="查看接下来要做什么 / See the next step")
     guide.add_argument("workspace", type=Path, nargs="?")
     guide.add_argument("--json", action="store_true")
@@ -158,6 +158,8 @@ def main():
     animate.add_argument("--scene", metavar="NAME", help="Manim 场景的类名 / Class name of the Manim scene")
     animate.add_argument("--quality", choices=("low", "medium"), default="low",
                          help="视频画质，默认 low / Video quality, low by default")
+    for name in ("next", "confirm-scope", "request", "check", "pack", "record", "progress", "animate"):
+        sub.choices[name].add_argument("--pack", metavar="NN", help="指定课程包，默认最新包 / Choose a pack, latest by default")
     hook = sub.add_parser("hook", help="run a Max hook using JSON from stdin")
     hook.add_argument("event", choices=("session-start", "pre-commit-guard"))
     hook.add_argument("--client", choices=("claude", "codex"), default="claude")
@@ -172,34 +174,54 @@ def main():
         if args.action == "sym-check":
             return sym_check_command(args.expr_a, args.expr_b, args.json)
         if args.action == "animate":
-            return animate_command(args.workspace, args.scene_file, args.scene, args.quality)
+            folder = args.workspace
+            if args.pack is not None or local_path(folder, "course.json").exists():
+                folder = select_pack(folder, args.pack).path
+            return animate_command(folder, args.scene_file, args.scene, args.quality)
         if args.action == "next":
-            return next_command(ROOT, args.workspace, args.json, args.lang)
+            return next_command(ROOT, args.workspace, args.json, args.lang, args.pack)
+        if args.action in ("confirm-scope", "request", "check", "pack", "record", "progress"):
+            if (args.action == "check" and args.pack is None and not local_path(args.workspace, "course.json").exists()
+                    and local_path(args.workspace, "scope.json").is_file()):
+                selected = legacy_pack(args.workspace)
+            else:
+                selected = select_pack(args.workspace, args.pack)
         if args.action == "record":
-            return record_command(args)
+            return record_command(args, selected)
         if args.action == "progress":
-            return progress_command(args.workspace, args.json, args.lang)
+            return progress_command(selected, args.json, args.lang)
         if args.action == "pedagogy":
             return pedagogy_command(args)
         if args.action == "confirm-scope":
-            confirm_scope(args.workspace)
+            confirm_scope(selected)
             print("学习范围已确认。 / Scope confirmed.")
             return 0
         if args.action == "hook":
             return hook_command(args.event, args.client)
         if args.action == "init":
-            return run_init(args)
+            init(args.workspace, args.course, args.author_session, from_pack=args.from_pack)
+            print(f"课程主页已建好 / Created course home · {args.workspace}")
+        elif args.action == "setup":
+            setup(args.workspace, cadence=args.cadence, exam_date=args.exam_date, done=args.done, skip=args.skip)
+            print("课程设置已保存。 / Course settings saved.")
+        elif args.action == "new-pack":
+            print(new_pack(args.workspace, args.language, args.label))
+        elif args.action == "migrate":
+            if migrate(args.workspace):
+                print("课程已迁移，原课在第 01 包。 / Course migrated. The original lesson is in pack 01.")
+            else:
+                print("已经是课程主页，无需再次迁移。 / Already a course home. Migration is unnecessary.")
         elif args.action == "demo":
             demo(args.workspace)
-            print(f"Copied the original example to {args.workspace}; both reviews are pending.")
+            print(f"示例课程已建好，两份审查待完成 / Demo course created with reviews pending · {args.workspace}")
         elif args.action == "request":
-            print(guide_request_output(args.workspace, args.role, args.output_format), end="")
+            print(request_output(selected, args.role, args.output_format), end="")
         elif args.action == "check":
-            bundle = lesson(args.workspace)
-            verify(args.workspace, bundle)
+            bundle = lesson(selected)
+            verify(selected.path, bundle)
             print(f"PASS {bundle['basis']} {bundle['snapshot']}")
         elif args.action == "pack":
-            print(pack(args.workspace))
+            print(pack(selected))
         elif args.action == "backup":
             return run_backup(args)
         elif args.action == "restore":

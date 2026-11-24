@@ -10,7 +10,7 @@ class CliTest(TemporaryTestCase):
     def test_help_and_version(self):
         help_result = cli("--help")
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
-        for command in ("doctor", "init", "next", "confirm-scope", "demo", "request", "check", "pack", "backup", "restore", "sync", "hook"):
+        for command in ("doctor", "setup", "new-pack", "migrate", "init", "next", "confirm-scope", "demo", "request", "check", "pack", "backup", "restore", "sync", "hook"):
             self.assertIn(command, help_result.stdout)
 
         version_result = cli("--version")
@@ -40,8 +40,8 @@ class CliTest(TemporaryTestCase):
         self.assertEqual(command.returncode, 0, command.stderr)
         prompt_command, _, codex = command.stdout.strip().partition(" | ")
         self.assertEqual(codex, "codex exec -s read-only --ephemeral -")
-        prompt_args = shlex.split(prompt_command)[-5:]
-        self.assertEqual(prompt_args, ["request", "--codex-prompt", "--", str(workspace), "coverage-check"])
+        prompt_args = shlex.split(prompt_command)[-7:]
+        self.assertEqual(prompt_args, ["request", "--codex-prompt", "--pack", "01", "--", str(workspace), "coverage-check"])
 
         prompt = cli(*prompt_args)
         self.assertEqual(prompt.returncode, 0, prompt.stderr)

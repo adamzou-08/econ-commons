@@ -3,9 +3,9 @@ import os
 import shutil
 from unittest.mock import patch
 
-from tests._support import ROOT, TemporaryTestCase, cli, example
+from tests._support import ROOT, TemporaryTestCase, cli, example, start_pack
 from tutormax.doctor import diagnose, inspect_workspace
-from tutormax.workspace import init
+from tutormax.course import init
 
 
 class DoctorTest(TemporaryTestCase):
@@ -86,17 +86,22 @@ class DoctorTest(TemporaryTestCase):
         result = cli("doctor", "--workspace", workspace, "--json")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(json.loads(result.stdout)["workspace"], {
-            "path": str(workspace), "scope_valid": True, "confirmed": True,
-            "missing_reports": ["reviews/coverage-check.json", "reviews/math-check.json"],
+            "path": str(workspace), "course_valid": True, "pack_id": "01", "scope_valid": True, "confirmed": True,
+            "missing_reports": ["packs/01/reviews/coverage-check.json", "packs/01/reviews/math-check.json"],
         })
 
         draft = self.temp / "draft"
-        init(draft, "Draft", "zh", "author-draft")
+        init(draft, "Draft", "author-draft")
+        state, issue = inspect_workspace(draft)
+        self.assertIsNone(issue)
+        self.assertTrue(state["course_valid"])
+        self.assertIsNone(state["pack_id"])
+        directory = start_pack(draft)
         state, issue = inspect_workspace(draft)
         self.assertIsNone(issue)
         self.assertTrue(state["scope_valid"])
         self.assertIs(state["confirmed"], False)
-        (draft / "scope.json").write_bytes(b"[\n")
+        (directory / "scope.json").write_bytes(b"[\n")
         state, issue = inspect_workspace(draft)
         self.assertIsNotNone(issue)
         self.assertFalse(state["scope_valid"])

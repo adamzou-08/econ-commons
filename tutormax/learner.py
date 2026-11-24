@@ -4,11 +4,11 @@ import os
 import re
 import sys
 from collections import Counter, defaultdict
-from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
-from .portable import digest, json_bytes, local_file
-from .workspace import HEADING, demand, nonempty, segment_label
+from .course import demand, nonempty, pack_label
+from .portable import digest, json_bytes, local_file, locked_file, reject_link
+from .workspace import HEADING, read_scope
 
 
 KINDS = ("attempt", "hint", "feedback", "self_report")
@@ -67,22 +67,9 @@ def log_path(workspace):
            "请检查工作区里的 learner 文件夹。 / Use a regular learner folder inside the workspace.")
     demand(not path.is_symlink() and (not path.exists() or path.is_file()),
            "请检查 learner/events.jsonl。 / Use a regular file for learner/events.jsonl.")
+    reject_link(folder)
+    reject_link(path)
     return path
-
-
-@contextmanager
-def open_log(path, mode):
-    # Hold the lock through the duplicate check, append and flush. Closing
-    # the handle releases the OS lock, including when a writer exits early.
-    with path.open(mode) as stream:
-        stream.seek(0)
-        if os.name == "nt":
-            import msvcrt
-            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK if mode == "a+b" else msvcrt.LK_RLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(stream, fcntl.LOCK_EX if mode == "a+b" else fcntl.LOCK_SH)
-        yield stream
 
 
 def read_events(stream, anchors):
@@ -116,7 +103,7 @@ def record_event(workspace, unit, item, kind, note, *, result=None, hints=0, fir
     event_id = digest(json_bytes(content))
     path = log_path(workspace)
     path.parent.mkdir(mode=0o700, exist_ok=True)
-    with open_log(path, "a+b") as stream:
+    with locked_file(path, "a+b") as stream:
         if event_id in read_events(stream, anchors):
             return event_id, False
         stamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -189,30 +176,6 @@ def unresolved_first_error(evidence):
     return next(ref["item"] for ref in evidence if ref.get("first_try") and ref["result"] == "wrong")
 
 
-def carry_reason(row):
-    evidence = row["evidence"]
-    if row["status"] == "reteach":
-        item = unresolved_first_error(evidence)
-        return dict(zh=f"{item} 首答答错，还没有独立改对。",
-                    en=f"The first attempt on {item} was wrong and still needs an independent correction.")
-
-    # Once a variant has been offered, mastery depends on a variant attempt.
-    variants = [ref for ref in evidence if ref["item"].startswith(row["unit"] + "-v")]
-    relevant = variants or evidence
-    attempt = next((ref for ref in reversed(relevant) if ref["kind"] == "attempt"), None)
-    if attempt is not None:
-        item, result = attempt["item"], attempt["result"]
-        if result == "partial":
-            return dict(zh=f"{item} 部分答对。", en=f"The answer to {item} was partially correct.")
-        if result == "wrong":
-            return dict(zh=f"{item} 最近一次作答有误。", en=f"The latest attempt on {item} was incorrect.")
-        if attempt["hints"]:
-            return dict(zh=f"{item} 在提示后答对。", en=f"{item} was answered correctly with hints.")
-    item = attempt["item"] if attempt is not None else relevant[-1]["item"]
-    return dict(zh=f"{item} 还缺无提示首答答对的记录。",
-                en=f"{item} has no recorded first-try correct answer without hints.")
-
-
 def next_lesson(units):
     for status in ("reteach", "consolidate", "untouched"):
         row = next((row for row in units if row["status"] == status), None)
@@ -243,7 +206,7 @@ def progress(workspace, anchors=None):
     path = log_path(workspace)
     by_unit = defaultdict(list)
     try:
-        with open_log(path, "rb") as stream:
+        with locked_file(path, "rb") as stream:
             for event in read_events(stream, anchors).values():
                 by_unit[event["unit"]].append(event)
     except FileNotFoundError:
@@ -296,21 +259,22 @@ def render_progress(report, languages):
     return "\n".join(lines)
 
 
-def record_command(args):
+def record_command(args, pack):
     try:
         hints = int(args.hints)
     except ValueError as exc:
         raise ValueError("提示次数须为非负整数。 / Give a whole number of hints, zero or more.") from exc
-    event_id, added = record_event(args.workspace, args.unit, args.item, args.kind, args.note,
+    event_id, added = record_event(pack.path, args.unit, args.item, args.kind, args.note,
                                   result=args.result, hints=hints, first_try=args.first_try)
     message = "已记录 / Recorded" if added else "已记录过 / Already recorded"
     print(f"{message} · {event_id}")
     return 0
 
 
-def progress_command(workspace, as_json, lang):
-    report = progress(workspace)
-    report["label"] = segment_label(workspace)
+def progress_command(pack, as_json, lang):
+    report = progress(pack.path)
+    _, scope = read_scope(pack)
+    report["label"] = pack_label(pack, scope)
     if as_json:
         print(json_bytes(report).decode("utf-8"), end="")
     else:

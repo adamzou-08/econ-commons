@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -7,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tutormax.course import OPTIONAL, new_pack, select_pack
 from tutormax.portable import json_bytes
 from tutormax.review import ROLES, template
 from tutormax.workspace import demo, lesson
@@ -50,9 +52,36 @@ def example(parent):
     return workspace
 
 
-def report_fixtures(workspace, templates=None):
+def register(home, *rows):
+    path = home / "course.json"
+    course = json.loads(path.read_bytes())
+    course["sources"].extend(rows)
+    save(path, course)
+
+
+def ready_setup(home, *, skip=True):
+    path = home / "course.json"
+    course = json.loads(path.read_bytes())
+    if not any(row["kind"] == "syllabus" for row in course["sources"]):
+        (home / "inputs/syllabus/outline.md").write_bytes(b"An original course outline.\n")
+        course["sources"].append(dict(id="Outline", kind="syllabus", file="syllabus/outline.md"))
+    course["cadence"] = dict(mode="topic")
+    if skip:
+        for key in OPTIONAL:
+            course["setup"].setdefault(key, "skipped")
+    save(path, course)
+
+
+def start_pack(home, language="en", label=None):
+    ready_setup(home)
+    with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "test-author"}):
+        return new_pack(home, language, label)
+
+
+def report_fixtures(workspace, templates=None, pack_id=None):
     """Synthetic contract inputs for tests only. Never installed as real reviews."""
-    bundle = lesson(workspace)
+    pack = select_pack(workspace, pack_id)
+    bundle = lesson(pack)
     for role in ROLES:
         report = template(bundle, role) if templates is None else templates[role]
         report.update(reviewer_session="test-fixture-" + role, verdict="pass")
@@ -62,4 +91,4 @@ def report_fixtures(workspace, templates=None):
                 item.update(units=[f"U{i}"], questions=[f"Q{i}"], refs=bundle["targets"][item["id"]]["refs"])
         for item in report.get("source_checks", []):
             item.update(read_range="sections 1 and 2", finding="Two specified targets in test fixture")
-        save(workspace / "reviews" / f"{role}.json", report)
+        save(pack.path / "reviews" / f"{role}.json", report)

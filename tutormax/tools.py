@@ -6,11 +6,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .backup import is_link
+from .course import demand, edit_course, read_course
 from .doctor import available_module, manim_launcher
-from .portable import json_bytes, local_file
-from .progress import preferences, update_preferences
-from .workspace import demand
+from .portable import is_link, json_bytes, local_file
 
 
 DESCRIPTIONS = {
@@ -54,7 +52,7 @@ def show_json(data):
 
 
 def saved_choices(settings):
-    choices = settings.get("tool_choices")
+    choices = settings.get("tools", {}).get("choices")
     if not isinstance(choices, list):
         return None
     return sorted({name for name in choices if isinstance(name, str) and name in DESCRIPTIONS})
@@ -81,7 +79,11 @@ def record_choices(workspace, choose):
     for name in choices:
         demand(name in DESCRIPTIONS,
                f"工具名 {name!r} 无效，请填写 sympy 或 manim。 / Unknown tool {name!r}. Use sympy or manim.")
-    update_preferences(workspace, tools=bool(choices), tool_choices=choices)
+    with edit_course(workspace) as course:
+        tools = course.setdefault("tools", {})
+        tools["choices"] = choices
+        tools.setdefault("other", [])
+        course["setup"]["tools"] = "done"
     return choices
 
 
@@ -96,8 +98,9 @@ def tools_command(args):
     try:
         if saving:
             report["choices"] = record_choices(workspace, args.choose)
-        elif workspace is not None and not workspace.is_symlink():
-            report["choices"] = saved_choices(preferences(workspace))
+        elif workspace is not None:
+            _, settings = read_course(workspace)
+            report["choices"] = saved_choices(settings)
     except (OSError, ValueError) as error:
         report["error"] = str(error)
 

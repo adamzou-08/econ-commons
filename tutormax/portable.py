@@ -3,7 +3,9 @@ import hashlib
 import io
 import json
 import os
+import stat
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
@@ -16,19 +18,57 @@ def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
 
 
-def local_file(root, relative):
-    """Require an ordinary file reached without traversing a symlink."""
+def is_link(info):
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def reject_link(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    if is_link(info):
+        raise ValueError(f"请使用实际文件或目录 / Symlink is outside the file contract: {path.name}")
+
+
+def relative_parts(relative):
     path = PurePosixPath(relative)
-    if path.is_absolute() or not path.parts or ".." in path.parts or "\\" in relative or ":" in relative:
-        raise ValueError(f"Invalid relative file name: {relative}")
+    if (path.is_absolute() or not path.parts or ".." in path.parts
+            or "\\" in relative or ":" in relative or "\0" in relative):
+        raise ValueError(f"无效的相对路径 / Invalid relative file name: {relative}")
+    return path.parts
+
+
+def local_path(root, relative):
+    """Check every component, including a missing file's existing parents."""
+    reject_link(root)
     current = root
-    for part in path.parts:
-        current = current / part
-        if current.is_symlink():
-            raise ValueError(f"Symlink is outside the file contract: {relative}")
+    for part in relative_parts(relative):
+        current /= part
+        reject_link(current)
+    return current
+
+
+def local_file(root, relative):
+    current = local_path(root, relative)
     if not current.is_file():
         raise ValueError(f"Missing file: {relative}")
     return current
+
+
+@contextmanager
+def locked_file(path, mode):
+    """Keep a cross-process lock until the stream closes, including on failure."""
+    with path.open(mode) as stream:
+        stream.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK if mode == "a+b" else msvcrt.LK_RLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX if mode == "a+b" else fcntl.LOCK_SH)
+        yield stream
 
 
 def zip_bytes(members):

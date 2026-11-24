@@ -74,18 +74,18 @@ class BackupTest(TemporaryTestCase):
         self.assertEqual((after.returncode, after.stdout, after.stderr), (0, before.stdout, before.stderr))
 
     def test_backup_excludes_only_cache_and_optional_exports(self):
-        originals = {"inputs/build/lecture.txt", "inputs/exports/lesson.zip", "notes/notes.txt"}
+        originals = {"inputs/build/lecture.txt", "inputs/exports/lesson.zip", "notes/notes.txt", "exports/personal.zip"}
         caches = {".cache/index", "build/output", "dist/output", "notes/__pycache__/note.pyc"}
-        exported = "exports/lesson.zip"
-        for name in originals | caches | {exported}:
+        exported = {"packs/01/exports/lesson.zip", "packs/02/exports/other.zip"}
+        for name in originals | caches | exported:
             path = self.workspace / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"sample")
-        expected = set(contents(self.workspace)) - caches - {exported}
+        expected = set(contents(self.workspace)) - caches - exported
         with ZipFile(self.backup()) as archive:
             self.assertEqual(set(json.loads(archive.read("manifest.json"))["files"]), expected)
         with ZipFile(self.backup("--include-exports")) as archive:
-            self.assertEqual(set(json.loads(archive.read("manifest.json"))["files"]), expected | {exported})
+            self.assertEqual(set(json.loads(archive.read("manifest.json"))["files"]), expected | exported)
 
     def test_corrupt_zip_and_tampered_manifest_are_rejected_before_restore(self):
         bad = self.temp / "corrupt.zip"
@@ -104,7 +104,7 @@ class BackupTest(TemporaryTestCase):
         original = target / "original.txt"
         original.write_bytes(b"do not move")
         manifest = json.loads(members["manifest.json"])
-        manifest["files"]["scope.json"]["sha256"] = "0" * 64
+        manifest["files"]["packs/01/scope.json"]["sha256"] = "0" * 64
         members["manifest.json"] = json_bytes(manifest)
         for seal, error in ((comment, "Backup manifest checksum differs"),
                             (digest(members["manifest.json"]).encode("ascii"), "Backup file verification failed")):
@@ -156,7 +156,7 @@ class BackupTest(TemporaryTestCase):
         target = self.temp / "restored"
         target.mkdir()
         self.assertEqual(cli("restore", path, target).returncode, 0)
-        self.assertTrue((target / "reviews").is_dir())
+        self.assertTrue((target / "packs/01/reviews").is_dir())
         (target / "original.txt").write_bytes(b"original")
         original = contents(target)
         refused = cli("restore", path, target)

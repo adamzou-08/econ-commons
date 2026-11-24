@@ -46,17 +46,17 @@ class HooksTest(TemporaryTestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     message = (json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
                                if client == "codex" else result.stdout)
-                    self.assertIn("上次停在：第 4 步 确认范围", message)
-                    self.assertIn('Say "Continue". Last stop: step 4 Confirm scope.', message)
+                    self.assertIn("说「出一个包」或「继续」", message)
+                    self.assertIn("Pack 01", message)
         shutil.copytree(self.temp / "local/probability", self.temp / "local/second")
         choose = self.run_hook("session-start", json.dumps(payload))
-        self.assertIn("上次停在：第 2 步 选择课程", choose.stdout)
+        self.assertIn("继续设置：第 2/8 步 选择课程", choose.stdout)
         self.assertIn("local/probability, local/second", choose.stdout)
 
     def test_startup_lists_missing_reports_and_can_wrap_codex_context(self):
         local = self.temp / "local"
         workspace = example(local)
-        (workspace / "reviews/coverage-check.json").write_bytes(b"{}\n")
+        (workspace / "packs/01/reviews/coverage-check.json").write_bytes(b"{}\n")
         payload = json.dumps({"hook_event_name": "SessionStart", "source": "startup", "cwd": str(self.temp)})
         result = self.run_hook("session-start", payload)
         self.assertEqual(result.returncode, 0, result.stderr)

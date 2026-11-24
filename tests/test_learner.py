@@ -2,26 +2,27 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-from tests._support import TemporaryTestCase, cli
+from tests._support import TemporaryTestCase, cli, start_pack
 from tutormax.learner import progress, record_event
 from tutormax.portable import json_bytes
-from tutormax.workspace import init
+from tutormax.course import init
 
 
 class LearnerTest(TemporaryTestCase):
     def setUp(self):
         super().setUp()
         self.ws = self.temp / "course"
-        init(self.ws, "Test course", "zh", "test-author")
-        (self.ws / "TEACHER.md").write_bytes(b"## U2 First unit\n## U1 Second unit\n")
-        (self.ws / "PRACTICE.md").write_bytes(b"## Q3 Holdout\n## Q7 Follow-up\n")
-        self.log = self.ws / "learner/events.jsonl"
+        init(self.ws, "Test course", "test-author")
+        self.pack = start_pack(self.ws, "zh", "course")
+        (self.pack / "TEACHER.md").write_bytes(b"## U2 First unit\n## U1 Second unit\n")
+        (self.pack / "PRACTICE.md").write_bytes(b"## Q3 Holdout\n## Q7 Follow-up\n")
+        self.log = self.pack / "learner/events.jsonl"
 
     def record(self, kind, note, unit="U2", item="Q3", **kwargs):
-        return record_event(self.ws, unit, item, kind, note, **kwargs)[0]
+        return record_event(self.pack, unit, item, kind, note, **kwargs)[0]
 
     def report(self):
-        return progress(self.ws)
+        return progress(self.pack)
 
     def test_schema_1_snapshot_and_text_languages(self):
         args = ("record", self.ws, "--unit", "U2", "--item", "Q3", "--kind", "attempt",
@@ -63,7 +64,7 @@ class LearnerTest(TemporaryTestCase):
     def test_missing_log_and_empty_lesson_are_read_only(self):
         self.assertEqual(self.report()["next"]["unit"], "U2")
         self.assertEqual(self.report()["counts"]["untouched"], 2)
-        (self.ws / "TEACHER.md").write_bytes(b"")
+        (self.pack / "TEACHER.md").write_bytes(b"")
         result = self.report()
         self.assertEqual(result["units"], [])
         self.assertIsNone(result["next"]["unit"])
@@ -163,8 +164,8 @@ class LearnerTest(TemporaryTestCase):
         self.record("attempt", "Original Q3.", result="correct", first_try=True)
         self.record("attempt", "Original U1.", unit="U1", item="U1-v1", result="correct", first_try=True)
         before = self.log.read_bytes()
-        (self.ws / "TEACHER.md").write_bytes(b"## U2 Kept\n")
-        (self.ws / "PRACTICE.md").write_bytes(b"## Q7 Other question\n")
+        (self.pack / "TEACHER.md").write_bytes(b"## U2 Kept\n")
+        (self.pack / "PRACTICE.md").write_bytes(b"## Q7 Other question\n")
         reply = cli("progress", self.ws, "--json")
         self.assertIn("Skipped line 1.", reply.stderr)
         self.assertIn("Skipped line 2.", reply.stderr)
@@ -254,7 +255,7 @@ class LearnerTest(TemporaryTestCase):
         self.assertEqual(self.report()["units"][0]["status"], "mastered")
 
     def test_recommendation_priority_and_teacher_order_through_completion(self):
-        (self.ws / "TEACHER.md").write_bytes(b"## U2 First\n## U1 Second\n## U10 Third\n")
+        (self.pack / "TEACHER.md").write_bytes(b"## U2 First\n## U1 Second\n## U10 Third\n")
         self.record("attempt", "Partial answer.", result="partial", first_try=True)
         self.record("attempt", "Wrong holdout.", unit="U10", result="wrong", first_try=True)
         self.assertEqual(self.report()["next"]["unit"], "U10")

@@ -19,16 +19,16 @@ class AcceptanceTest(TemporaryTestCase):
             for spelling in (str(path), str(path.resolve()), path.as_posix(), path.resolve().as_posix()):
                 self.assertNotIn(spelling, report)
                 self.assertNotIn(json.dumps(spelling, ensure_ascii=False)[1:-1], report)
-        self.assertIn("<python> -m tutormax init", report)
+        self.assertIn("<python> -m tutormax new-pack", report)
 
     def test_default_run_passes_and_cleans_up(self):
         result = self.run_acceptance()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.count("**PASS**"), 5)
         self.assertIn("**5/5 PASS**", result.stdout)
-        self.assertIn("上次停在：P1.3 Quadratics 第 5 步 备课与审查", result.stdout)
-        self.assertIn("有改动 · inputs/slides.md", result.stdout)
-        self.assertIn("还有 1 个单元需要巩固（U2）", result.stdout)
+        self.assertIn("第 01 包 / Pack 01 · P1.3 Quadratics", result.stdout)
+        self.assertIn("有改动 · inputs/slides/slides.md", result.stdout)
+        self.assertIn("第一包的作答和 ZIP 均可复核", result.stdout)
         self.assertIn("合成审查夹具", result.stdout)
         self.assertIn("跳过（未启用 `--with-codex`）", result.stdout)
         self.assert_paths_redacted(result.stdout)
@@ -40,7 +40,7 @@ class AcceptanceTest(TemporaryTestCase):
             b"import json, sys\n"
             b"from pathlib import Path\n"
             b"print(json.dumps(dict(args=sys.argv[1:], cwd=str(Path.cwd()), "
-            b"workspace=Path('local/quadratics-01/scope.json').is_file(), "
+            b"workspace=Path('local/quadratics/packs/01/scope.json').is_file(), "
             b"local=Path('local').exists(), git=Path('.git').exists()), ensure_ascii=False))\n"
             b"if not Path('local').exists():\n"
             b"    print('Synthetic Codex error', file=sys.stderr)\n"
@@ -70,7 +70,7 @@ class AcceptanceTest(TemporaryTestCase):
         kept = list(self.temp.glob("max-acceptance-*"))
         self.assertEqual(len(kept), 1)
         self.assertIn(str(kept[0]), result.stderr)
-        self.assertTrue((kept[0] / "fresh-session/local/quadratics-01/scope.json").is_file())
+        self.assertTrue((kept[0] / "fresh-session/local/quadratics/packs/01/scope.json").is_file())
         self.assertFalse((kept[0] / "no-git/local").exists())
 
     def test_failed_check_reports_reason_and_continues(self):

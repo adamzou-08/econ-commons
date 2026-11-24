@@ -14,8 +14,8 @@ from pathlib import Path
 from unicodedata import normalize
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
-from .portable import digest, json_bytes
-from .workspace import demand
+from .portable import digest, is_link, json_bytes
+from .course import PACK_ID, demand
 
 STAMP = "%Y%m%dT%H%M%S.%fZ"
 MANIFEST = "manifest.json"
@@ -32,16 +32,11 @@ def check_path(name):
     ), f"备份内的路径不安全 / Unsafe backup path {name!r}")
 
 
-def is_link(info):
-    return stat.S_ISLNK(info.st_mode) or bool(
-        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
-
-
 def workspace_contents(workspace, include_exports):
     info = workspace.lstat()
     demand(stat.S_ISDIR(info.st_mode) and not is_link(info),
            f"请选择实际的工作区目录 / Choose a workspace directory without a link: {workspace}")
-    ignored = ROOT_CACHES if include_exports else ROOT_CACHES | {"exports"}
+    legacy_exports = not (workspace / "course.json").exists()
     folders = [workspace]
     directories, files = [], []
     while folders:
@@ -49,12 +44,15 @@ def workspace_contents(workspace, include_exports):
         for path in sorted(folder.iterdir()):
             info = path.lstat()
             directory = stat.S_ISDIR(info.st_mode)
-            if directory and (path.name == "__pycache__" or (folder == workspace and path.name in ignored)):
-                continue
             name = path.relative_to(workspace).as_posix()
-            check_path(name)
             demand(not is_link(info) and (directory or stat.S_ISREG(info.st_mode)),
                    f"请移走链接或特殊文件 / Move links and special files out of the workspace: {name!r}")
+            pack_folder = folder.parent == workspace / "packs" and PACK_ID.fullmatch(folder.name)
+            export_folder = path.name == "exports" and (pack_folder or (legacy_exports and folder == workspace))
+            if directory and (path.name == "__pycache__" or (folder == workspace and path.name in ROOT_CACHES)
+                              or (not include_exports and export_folder)):
+                continue
+            check_path(name)
             if directory:
                 directories.append(name)
                 folders.append(path)

@@ -1,13 +1,9 @@
 """Prepare and track a learner's local teaching approach."""
 import re
-import stat
 import sys
-from datetime import datetime, timezone
 
-from .backup import is_link
-from .portable import digest, json_bytes, local_file, write_atomic
-from .progress import preferences, update_preferences
-from .workspace import PEDAGOGY_TEMPLATE, demand
+from .course import STYLE, confirmation, demand, edit_course, read_course
+from .portable import digest, json_bytes, local_file, local_path, write_atomic
 
 
 SECTIONS = (
@@ -35,9 +31,7 @@ SECTIONS = (
 )
 SOURCES = ("出处", "Sources",
            "学生给的每份材料或链接单独写一行。 / List each item or link the learner shared on its own line.")
-FILENAME = "pedagogy.md"
-PACK_MESSAGE = "课程包已经带来了讲法。 / The course pack already provides the teaching approach."
-EDITED = "pedagogy.md 刚有改动，请重试。 / pedagogy.md just changed. Please try again."
+EDITED = f"{STYLE} 刚有改动，请重试。 / {STYLE} just changed. Please try again."
 
 COMMENT = re.compile(r"<!--.*?-->")
 HEADING = re.compile(r" {0,3}(#{1,2})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
@@ -56,37 +50,22 @@ STATUS_LABELS = {
 
 
 def read_pedagogy(workspace):
-    try:
-        info = (workspace / FILENAME).lstat()
-    except FileNotFoundError:
+    path = local_path(workspace, STYLE)
+    if not path.exists():
         return None
-    demand(not is_link(info),
-           "请用普通文件替换 pedagogy.md 的符号链接。 / Replace the pedagogy.md symlink with a regular file.")
-    demand(stat.S_ISREG(info.st_mode), "请使用普通的 pedagogy.md 文件。 / Use a regular file for pedagogy.md.")
-    return local_file(workspace, FILENAME).read_bytes()
+    return local_file(workspace, STYLE).read_bytes()
 
 
 def write_template(workspace):
     original = read_pedagogy(workspace)
-    demand(original in (None, PEDAGOGY_TEMPLATE),
+    demand(original is None,
            "已有内容，请 AI 在原文件上按七段补充。 / Ask AI to fill in the seven sections in your existing file.")
-    folder = workspace
-    for name in ("inputs", "pedagogy"):
-        folder /= name
-        try:
-            folder.mkdir()
-        except FileExistsError:
-            pass
-        info = folder.lstat()
-        relative = folder.relative_to(workspace).as_posix()
-        demand(stat.S_ISDIR(info.st_mode) and not is_link(info),
-               f"请为 {relative} 使用工作区内的实际文件夹。 / Use a regular folder inside the workspace for {relative}.")
-
+    local_path(workspace, "inputs/pedagogy").mkdir(parents=True, exist_ok=True)
     sections = [(f"{number} {zh}", en, hint) for number, (zh, en, hint) in enumerate(SECTIONS, 1)]
     blocks = [f"## {zh} / {en}\n<!-- {hint} -->" for zh, en, hint in [*sections, SOURCES]]
     data = ("\n\n".join(["# 讲法 / Teaching approach", *blocks]) + "\n").encode("utf-8")
     demand(read_pedagogy(workspace) == original, EDITED)
-    write_atomic(workspace / FILENAME, data)
+    write_atomic(workspace / STYLE, data)
     return data
 
 
@@ -131,18 +110,18 @@ def section_status(contents, zh, en, prefix=""):
     return "empty" if any(name in contents for name in names) else "missing"
 
 
-def describe(workspace, data):
+def describe(settings, data):
     try:
         contents = section_contents(data.decode("utf-8-sig")) if data is not None else {}
     except UnicodeDecodeError as error:
-        raise ValueError("请把 pedagogy.md 保存为 UTF-8。 / Save pedagogy.md as UTF-8.") from error
+        raise ValueError("请把 TEACHING_SKILL.md 保存为 UTF-8。 / Save TEACHING_SKILL.md as UTF-8.") from error
     sections = [dict(number=n, zh=zh, en=en, status=section_status(contents, zh, en, f"{n} "))
                 for n, (zh, en, _) in enumerate(SECTIONS, 1)]
     zh, en, _ = SOURCES
     sources = dict(zh=zh, en=en, status=section_status(contents, zh, en))
     filled = sum(row["status"] == "filled" for row in sections)
     status = "draft" if filled else "template"
-    confirmation = preferences(workspace).get("pedagogy_confirmed")
+    confirmation = settings.get("pedagogy_confirmed")
     sha = confirmation.get("sha256") if isinstance(confirmation, dict) else None
     if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha):
         if data is None or digest(data) != sha:
@@ -152,9 +131,9 @@ def describe(workspace, data):
     return dict(status=status, filled=filled, sections=sections, sources=sources)
 
 
-def pedagogy_summary(workspace):
+def pedagogy_summary(workspace, settings):
     try:
-        report = describe(workspace, read_pedagogy(workspace))
+        report = describe(settings, read_pedagogy(workspace))
     except (OSError, ValueError):
         # The teaching approach is optional when deriving the next step.
         return dict(status=None, filled=0, total=len(SECTIONS))
@@ -167,9 +146,10 @@ def confirm(workspace, data, sections):
         zh = "、".join(f'{row["number"]} {row["zh"]}' for row in missing)
         en = ", ".join(f'{row["number"]} {row["en"]}' for row in missing)
         raise ValueError(f"确认前请补齐 {zh}。 / Before confirming, fill in {en}.")
-    demand(read_pedagogy(workspace) == data, EDITED)
-    update_preferences(workspace, pedagogy_confirmed=dict(
-        sha256=digest(data), time=datetime.now(timezone.utc).isoformat(timespec="seconds")))
+    with edit_course(workspace) as course:
+        demand(read_pedagogy(workspace) == data, EDITED)
+        course["pedagogy_confirmed"] = confirmation(data)
+        course["setup"]["style"] = "done"
 
 
 def localized(message, lang):
@@ -197,21 +177,16 @@ def pedagogy_command(args):
     report = dict(schema=1, status=None, filled=0, total=len(SECTIONS), sections=[], sources=None,
                   message=None, error=None)
     try:
-        demand(workspace.is_dir() and not is_link(workspace.lstat()),
-               "请选择工作区本身的目录。 / Choose the workspace folder itself.")
-        pack = workspace / "pack.json"
-        if pack.is_symlink() or pack.exists():
-            report["status"] = "pack"
-            demand(args.status, PACK_MESSAGE)
-            report["message"] = PACK_MESSAGE
-        elif args.template:
-            data = write_template(workspace)
-            report.update(describe(workspace, data), message=(
-                "七段模板已写入 pedagogy.md。讲法材料可以放在 inputs/pedagogy/。 / "
-                "The seven-section template is ready in pedagogy.md. You can put teaching materials in inputs/pedagogy/."))
+        _, settings = read_course(workspace)
+        if args.template:
+            with edit_course(workspace) as settings:
+                data = write_template(workspace)
+            report.update(describe(settings, data), message=(
+                f"七段模板已写入 {STYLE}。讲法材料可以放在 inputs/pedagogy/。 / "
+                f"The seven-section template is ready in {STYLE}. You can put teaching materials in inputs/pedagogy/."))
         else:
             data = read_pedagogy(workspace)
-            report.update(describe(workspace, data))
+            report.update(describe(settings, data))
             if args.confirm:
                 confirm(workspace, data, report["sections"])
                 report.update(status="confirmed", message=(

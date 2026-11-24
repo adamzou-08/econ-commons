@@ -9,10 +9,11 @@ from importlib.util import find_spec
 from types import ModuleType
 from unittest.mock import MagicMock, Mock, patch
 
-from tests._support import TemporaryTestCase, cli, example, report_fixtures, save
+from tests._support import TemporaryTestCase, cli, example, report_fixtures, save, start_pack
 from tutormax.cli import main
 from tutormax.portable import write_atomic
-from tutormax.workspace import confirm_scope, init
+from tutormax.course import init, select_pack
+from tutormax.workspace import confirm_scope
 
 
 def run_command(*args):
@@ -33,8 +34,8 @@ class ToolsTest(TemporaryTestCase):
         self.addCleanup(modules.stop)
         self.addCleanup(commands.stop)
         self.workspace = self.temp / "course"
-        init(self.workspace, "Practice", "en", "tool-test")
-        self.progress = self.workspace / "progress.json"
+        init(self.workspace, "Practice", "tool-test")
+        self.progress = self.workspace / "course.json"
 
     def test_list_with_command_or_module_available(self):
         self.find_spec.side_effect = lambda name: object() if name == "sympy" else None
@@ -76,9 +77,10 @@ class ToolsTest(TemporaryTestCase):
         self.assertNotIn("Unavailable", zh)
 
     def test_choose_preserves_fields_and_none_clears_the_choices(self):
-        initial = {"language": "en", "tools": None, "notes": ["Keep this"], "extra": {"example": [0.5, True, None]}}
+        initial = json.loads(self.progress.read_bytes())
+        initial.update(notes=["Keep this"], extra={"example": [0.5, True, None]})
         save(self.progress, initial)
-        with patch("tutormax.progress.write_atomic", wraps=write_atomic) as atomic:
+        with patch("tutormax.course.write_atomic", wraps=write_atomic) as atomic:
             result = run_command("tools", "--workspace", self.workspace, "--choose", "sympy, manim,sympy", "--json")
             atomic.assert_called_once()
             self.assertEqual(atomic.call_args.args[0], self.progress)
@@ -88,7 +90,7 @@ class ToolsTest(TemporaryTestCase):
         self.assertEqual(report["choices"], choices)
         self.assertFalse(report["tools"]["manim"]["available"])
         self.assertFalse(report["tools"]["sympy"]["available"])
-        self.assertEqual(json.loads(self.progress.read_bytes()), dict(initial, tools=True, tool_choices=choices))
+        self.assertEqual(json.loads(self.progress.read_bytes()), dict(initial, tools={"choices": choices, "other": []}, setup={"tools": "done"}))
 
         result = run_command("tools", "--workspace", self.workspace, "--choose", "manim")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -99,7 +101,7 @@ class ToolsTest(TemporaryTestCase):
         result = run_command("tools", "--workspace", self.workspace, "--none", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["choices"], [])
-        self.assertEqual(json.loads(self.progress.read_bytes()), dict(initial, tools=False, tool_choices=[]))
+        self.assertEqual(json.loads(self.progress.read_bytes()), dict(initial, tools={"choices": [], "other": []}, setup={"tools": "done"}))
         listing = run_command("tools", "--workspace", self.workspace, "--json")
         self.assertEqual(json.loads(listing.stdout), json.loads(result.stdout))
 
@@ -109,12 +111,12 @@ class ToolsTest(TemporaryTestCase):
                 self.progress.write_bytes(content)
                 result = run_command("tools", "--workspace", self.workspace, "--choose", "sympy", "--json")
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("progress.json", json.loads(result.stdout)["error"])
+                self.assertIn("course.json", json.loads(result.stdout)["error"])
                 self.assertEqual(self.progress.read_bytes(), content)
         self.progress.unlink()
         result = run_command("tools", "--workspace", self.workspace, "--none")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Could not read progress.json", result.stderr)
+        self.assertIn("Could not read course.json", result.stderr)
         self.assertFalse(self.progress.exists())
 
     def test_choice_requires_a_workspace_and_known_tool_names(self):
@@ -193,39 +195,29 @@ class ToolsTest(TemporaryTestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("expression B", json.loads(result.stdout)["error"])
 
-    def test_next_only_adds_tools_at_teach_when_enabled(self):
+    def test_next_reports_saved_tools_and_install_hints_without_changing_review_gates(self):
         workspace = example(self.temp)
-        confirm_scope(workspace)
-        progress = workspace / "progress.json"
+        confirm_scope(select_pack(workspace))
         self.find_spec.side_effect = lambda name: object() if name == "sympy" else None
         with patch.dict(os.environ, {"CODEX_THREAD_ID": "tool-test"}):
-            save(progress, {"tools": True, "tool_choices": ["manim", "sympy"]})
+            self.assertEqual(run_command("tools", "--workspace", workspace, "--choose", "manim,sympy").returncode, 0)
             waiting = json.loads(run_command("next", workspace, "--json").stdout)
-            self.assertEqual(waiting["current"]["n"], 5)
-            self.assertNotIn("tools", waiting)
-
+            self.assertEqual(waiting["current"]["sub"], "request_reviews")
             report_fixtures(workspace)
             enabled = json.loads(run_command("next", workspace, "--json").stdout)
-            self.assertEqual(enabled["current"]["n"], 6)
-            tools = enabled.pop("tools")
+            self.assertEqual(enabled["current"]["id"], "pack_export")
+            tools = enabled["tools"]
+            self.assertEqual(tools, waiting["tools"])
             self.assertEqual(tools["choices"], ["manim", "sympy"])
             self.assertEqual(tools["available"], {"sympy": True, "manim": False})
             self.assertEqual(set(tools["install_hints"]), {"manim"})
             self.assertEqual(set(tools["install_hints"]["manim"]), {"zh", "en"})
             for text in tools["install_hints"]["manim"].values():
                 self.assertIn("-m pip install --user manim", text)
-
-            save(progress, {"tools": True})
-            legacy = json.loads(run_command("next", workspace, "--json").stdout)
-            self.assertEqual(legacy.pop("tools"), dict(choices=[], available={"sympy": True, "manim": False}))
-            self.assertEqual(legacy, enabled)
-
-            for settings in ({}, {"tools": None}, {"tools": False, "tool_choices": ["manim"]}, {"tools": 1}):
-                save(progress, settings)
-                disabled = json.loads(run_command("next", workspace, "--json").stdout)
-                self.assertNotIn("tools", disabled)
-                self.assertNotEqual(disabled.pop("ai_does"), enabled["ai_does"])
-                self.assertEqual(disabled, {key: value for key, value in enabled.items() if key != "ai_does"})
+            self.assertEqual(run_command("tools", "--workspace", workspace, "--none").returncode, 0)
+            disabled = json.loads(run_command("next", workspace, "--json").stdout)
+            self.assertEqual(disabled.pop("tools"), dict(choices=[], available={"sympy": True, "manim": False}))
+            self.assertEqual(disabled, {key: value for key, value in enabled.items() if key != "tools"})
 
 
 @unittest.skipUnless(find_spec("sympy") is not None, "SymPy is optional and is not installed")
@@ -294,6 +286,20 @@ if code:
                 failed = cli("animate", self.workspace, "animations/short scene.py")
             self.assertEqual(failed.returncode, 7)
             self.assertEqual(failed.stdout, "")
+
+    def test_course_home_finds_the_scene_in_the_selected_pack(self):
+        home = example(self.temp)
+        second = start_pack(home)
+        first = home / "packs/01"
+        for directory in (first, second):
+            (directory / "animations").mkdir()
+            (directory / "animations/example.py").write_bytes(b"# Scene fixture\n")
+        with patch("tutormax.tools.manim_launcher", return_value=["manim"]), \
+             patch("tutormax.tools.subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            for options, expected in (((), second), (("--pack", "01"), first)):
+                result = run_command("animate", home, "animations/example.py", *options)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(run.call_args.args[0][-2:], [str(expected / "media"), str(expected / "animations/example.py")])
 
     def test_module_fallback_uses_the_active_python_and_default_quality(self):
         with patch("tutormax.doctor.shutil.which", return_value=None), \
