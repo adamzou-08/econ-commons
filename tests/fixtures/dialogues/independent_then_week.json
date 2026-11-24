@@ -1,0 +1,31 @@
+{
+  "format": "max-labels/1",
+  "pack": "01",
+  "session_date": "2026-11-01",
+  "source": "chatgpt",
+  "attempts": [
+    {
+      "turn": 4,
+      "unit": "U1",
+      "item": "Q1",
+      "result": "correct",
+      "first_try": true,
+      "hints": 0,
+      "error_type": null,
+      "after": "example",
+      "evidence": "(x+2)^2-4 straight away."
+    },
+    {
+      "turn": 8,
+      "unit": "U1",
+      "item": "U1-v1",
+      "result": "correct",
+      "first_try": true,
+      "hints": 0,
+      "error_type": null,
+      "after": "none",
+      "evidence": "-3(x+2)^2+14, no hints."
+    }
+  ],
+  "self_reports": []
+}

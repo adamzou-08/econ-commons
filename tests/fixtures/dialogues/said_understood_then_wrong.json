@@ -1,0 +1,26 @@
+{
+  "format": "max-labels/1",
+  "pack": "01",
+  "session_date": "2026-11-02",
+  "source": "chatgpt",
+  "attempts": [
+    {
+      "turn": 5,
+      "unit": "U1",
+      "item": "Q1",
+      "result": "wrong",
+      "first_try": true,
+      "hints": 0,
+      "error_type": "concept",
+      "after": "example",
+      "evidence": "Learner wrote the vertex as (-2, 3)."
+    }
+  ],
+  "self_reports": [
+    {
+      "turn": 3,
+      "unit": "U1",
+      "text": "I understand now."
+    }
+  ]
+}

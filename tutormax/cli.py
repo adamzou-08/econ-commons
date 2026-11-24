@@ -9,6 +9,7 @@ from .course import OPTIONAL, init, new_pack, select_pack, setup
 from .doctor import doctor_command
 from .guide import next_command
 from .hooks import hook_command
+from .ingest import ingest_command
 from .learner import progress_command, record_command
 from .pack import pack
 from .pedagogy import pedagogy_command
@@ -17,6 +18,7 @@ from .migrate import legacy_pack, migrate
 from .review import ROLES, request_output, verify
 from .sync import ROOT, sync_command
 from .tools import animate_command, sym_check_command, tools_command
+from .trace import trace_command
 from .workspace import confirm_scope, demo, lesson
 
 
@@ -98,6 +100,17 @@ def main():
     progress.add_argument("workspace", type=Path)
     progress.add_argument("--json", action="store_true")
     progress.add_argument("--lang", choices=("zh", "en"))
+    take = sub.add_parser("ingest", help="导入课后标注 / Import labels for a chat lesson")
+    take.add_argument("workspace", type=Path, metavar="COURSE")
+    take.add_argument("labels", type=Path, metavar="LABELS_JSON")
+    take.add_argument("--pack", metavar="NN", help="核对标注属于这一包 / Check the labels belong to this pack")
+    take.add_argument("--json", action="store_true")
+    take.add_argument("--lang", choices=("zh", "en"))
+    tracing = sub.add_parser("trace", help="计算掌握程度、复习日期和薄弱点 / Compute mastery, review dates and weak points")
+    tracing.add_argument("workspace", type=Path, metavar="COURSE")
+    tracing.add_argument("--as-of", metavar="YYYY-MM-DD", help="按这一天计算（默认今天） / Compute as of this date (default today)")
+    tracing.add_argument("--json", action="store_true")
+    tracing.add_argument("--lang", choices=("zh", "en"))
     pedagogy = sub.add_parser("pedagogy", help="整理和确认讲法 / Prepare and confirm a teaching approach")
     pedagogy.add_argument("workspace", type=Path, metavar="WS")
     pedagogy_action = pedagogy.add_mutually_exclusive_group(required=True)
@@ -190,6 +203,10 @@ def main():
             return record_command(args, selected)
         if args.action == "progress":
             return progress_command(selected, args.json, args.lang)
+        if args.action == "ingest":
+            return ingest_command(args.workspace, args.labels, args.pack, args.json, args.lang)
+        if args.action == "trace":
+            return trace_command(args.workspace, args.as_of, args.json, args.lang)
         if args.action == "pedagogy":
             return pedagogy_command(args)
         if args.action == "confirm-scope":

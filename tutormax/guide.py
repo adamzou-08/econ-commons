@@ -14,6 +14,7 @@ from .portable import json_bytes, local_path
 from .progress import current_export, review_issues, scope_changes
 from .tools import saved_choices, tool_summary
 from .workspace import confirmation_inputs, lesson_documents, read_scope, recorded_confirmation, scope_inputs
+from .trace import read_events, review_first
 
 
 def words(zh, en):
@@ -163,6 +164,23 @@ def lesson_step(pack, raw, scope, at, cmd, next_number):
     return result
 
 
+def weak_points(home):
+    """Learner-record weak points for the opening review; never a gate."""
+    try:
+        return review_first(home)
+    except (OSError, ValueError) as error:
+        print(f"警告 / Warning · 学习档案读取失败 / Could not read the learner record. {error}", file=sys.stderr)
+        return []
+
+
+def feedback_state(home, pack_id):
+    try:
+        dates = sorted(event["session_date"] for event in read_events(home) if event["pack"] == pack_id)
+    except (OSError, ValueError):
+        dates = []
+    return dict(imported=bool(dates), last_session=dates[-1] if dates else None)
+
+
 def setup_states(environment, home, course, pedagogy):
     states = {key: "done" if done else "todo" for key, done in mandatory_steps(environment, course).items()}
     recorded = course["setup"] if course else {}
@@ -230,8 +248,13 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
             n = list(CYCLE).index(step) + 1
             rows.extend(dict(id=key, n=i, status="done" if i < n else status if i == n else "todo")
                         for i, key in enumerate(CYCLE, 1))
-        return dict(result, current=dict(id=step, n=n, sub=sub, status=status), steps=rows,
-                    you_do=you, ai_does=ai, missing=list(missing), changed=list(changed), commands=list(commands))
+        row = dict(result, current=dict(id=step, n=n, sub=sub, status=status), steps=rows,
+                   you_do=you, ai_does=ai, missing=list(missing), changed=list(changed), commands=list(commands))
+        if step in ("pack_scope", "pack_lesson"):
+            row["review_first"] = weak_points(home)
+        elif step == "pack_teach":
+            row["feedback"] = feedback_state(home, result["pack_id"])
+        return row
 
     if legacy:
         return at("migrate", words("将这份旧工作区迁成一门课和第 01 包。", "Migrate this workspace to a course and pack 01."),
