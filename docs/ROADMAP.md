@@ -38,6 +38,22 @@ Claude Code 和 Codex 都支持 skills（`SKILL.md`）、子代理和 hooks。Ma
 | Hooks | 开工时跑 doctor 给 AI 当上下文；提交 / 推送前跑隐私检查 | 只做护栏；逻辑在 `tutormax hook …`，工具配置只是薄接线 |
 | 插件（以后） | 把 skills、角色、hooks 打包成 Claude Code / Codex 插件，从本仓库的插件市场一条命令安装 | Max 0.1 先用项目级配置（clone 后在仓库里打开即加载） |
 
+## 开源项目对照后的取舍（2026-11-24 维护者决定）
+
+对照了 8 个开源 AI Tutor 项目的源码（报告在维护者本机 `max-research/ARCHITECTURE_COMPARISON.md`）。
+
+| 做法 | 来源 | 决定 | 落点 |
+| --- | --- | --- | --- |
+| 先试一节样课再备整周 | anything-to-course | 不采纳 | — |
+| 对照外部课纲补范围缺口（只作建议，学生确认后才加） | Tutor Builder（借思路） | 采纳 | `max-start` 第 4 步，已写入 |
+| 七段教学规范 × 维护者风格库 | EduNUWA（MIT）× STYLE_KIT | 采纳，先出设计 | [design/teaching-skill.md](design/teaching-skill.md)；Pro 的 TEACHING_SKILL 用同一格式 |
+| 用学生的独立作答决定下一节 | learning-tutor（只借思路）、BloomTutor（MIT） | 采纳 | [T-09](tasks/T-09.md) |
+| 数学审查员先盲解边界变式 | Tutor Builder | 不采纳 | — |
+
+同时修复：`check` 和 `pack` 在资料或目标改动后，要求重新确认范围，与 `next` 一致。
+
+不做：数字人或音色克隆、通用 agent 平台和账号系统、首次就生成整门多媒体课程、把 Manim 或语音转写设为安装前提。
+
 ## 里程碑
 
 | # | 里程碑 | 内容 | 任务 |
