@@ -102,7 +102,7 @@ class MigrationTest(TemporaryTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         state = json.loads(result.stdout)
         self.assertEqual(state["current"]["id"], "migrate")
-        self.assertEqual(shlex.split(state["commands"][0])[-2:], ["migrate", str(self.home)])
+        self.assertEqual(shlex.split(state["commands"][0])[-2:], ["migrate", self.home.as_posix()])
         self.assertEqual(tree(self.home), before)
         self.assertEqual(mtimes, {p: p.stat().st_mtime_ns for p in self.home.rglob("*")})
         old = cli("check", self.home)
