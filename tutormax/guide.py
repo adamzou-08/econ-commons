@@ -8,6 +8,7 @@ from .learner import suggestion_line, teach_summary
 from .packs import catalogue
 from .portable import json_bytes
 from .progress import carry_over, current_export, pack_info, preferences, review_issues, scope_changes, workspaces
+from .tools import tool_summary
 from .workspace import (
     DOCUMENTS, KINDS, PRIMARY, confirmation_inputs, lesson_documents, nonempty, optional_metadata, read_scope,
     scope_inputs, segment_label, valid_segment_name,
@@ -250,13 +251,17 @@ def next_step(root, cwd, workspace=None, running_in=None):
                   commands=[command("check", name)])
 
     ai = words("我会带你做题。你可以随时导出教案或备份。", "I’ll guide your practice. You can export or back up anytime.")
-    if preferences(workspace).get("tools") is True:
+    settings = preferences(workspace)
+    tools_enabled = settings.get("tools") is True
+    if tools_enabled:
         ai = words("我会按需用动画或符号计算讲解，也能帮你导出或备份。",
                    "I’ll use animation or symbolic maths where helpful. You can also export or back up.")
     exported = current_export(workspace, bundle)
     result = at("teach", words("选一个目标，或从第一道练习开始。", "Pick a goal or start the first exercise."),
                 ai, commands=[command("pack", name), command("backup", name)], exported=exported)
     result["learning"] = teach_summary(workspace, bundle["anchors"])
+    if tools_enabled:
+        result["tools"] = tool_summary(settings)
     if exported:
         result["next_segment"] = next_segment(workspace, cwd, name, scope["author_session"])
     return result

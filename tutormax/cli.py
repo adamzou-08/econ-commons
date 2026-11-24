@@ -13,6 +13,7 @@ from .pack import pack
 from .progress import guide_request_output
 from .review import ROLES, verify
 from .sync import ROOT, sync_command
+from .tools import animate_command, sym_check_command, tools_command
 from .workspace import confirm_scope, demo, init, lesson
 
 
@@ -66,7 +67,8 @@ def main():
     parser = argparse.ArgumentParser(prog="tutormax", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True,
-                                metavar="{doctor,init,next,record,progress,confirm-scope,demo,request,check,pack,backup,restore,sync,hook}")
+                                metavar="{doctor,init,next,record,progress,confirm-scope,demo,request,check,pack,backup,"
+                                        "restore,sync,hook,tools,sym-check,animate}")
     create = sub.add_parser("init")
     create.add_argument("workspace", type=Path)
     route = create.add_mutually_exclusive_group(required=True)
@@ -122,6 +124,31 @@ def main():
     doctor.add_argument("--workspace", type=Path)
     doctor.add_argument("--json", action="store_true")
     doctor.add_argument("--lang", choices=("zh", "en"), default="zh")
+    tools_help = "查看可选工具和安装步骤，或保存选择 / See optional tools and installation steps or save your choices"
+    tools = sub.add_parser("tools", help=tools_help, description=tools_help)
+    tools.add_argument("--workspace", type=Path, metavar="WS", help="保存选择的工作区 / Workspace for your choices")
+    choice = tools.add_mutually_exclusive_group()
+    choice.add_argument("--choose", metavar="LIST", help="用逗号分隔工具名，例如 sympy,manim / List tools separated by commas, such as sympy,manim")
+    choice.add_argument("--none", action="store_true", help="记录不使用可选工具 / Save a choice to use no optional tools")
+    tools.add_argument("--json", action="store_true", help="输出 JSON / Print JSON")
+    tools.add_argument("--lang", choices=("zh", "en"), help="文字输出语言 / Language for text output")
+    sym_help = "用 SymPy 核对两个数学表达式 / Compare two mathematical expressions with SymPy"
+    sym_check = sub.add_parser("sym-check", help=sym_help,
+                               description="AI 讲题前和 math-check 审查员复算时，用 SymPy 核对代数结果。 / "
+                                           "AI can check algebra before teaching, and math-check reviewers can use it to verify results.",
+                               epilog='表达式以 - 开头时，用 -- 分隔选项和表达式，例如 --json -- "-x" "0-x"。 / '
+                                      'For an expression starting with -, separate the options with --, as in --json -- "-x" "0-x".')
+    sym_check.add_argument("expr_a", metavar="EXPR_A", help="第一个表达式 / First expression")
+    sym_check.add_argument("expr_b", metavar="EXPR_B", help="第二个表达式 / Second expression")
+    sym_check.add_argument("--json", action="store_true", help="输出 JSON / Print JSON")
+    animate_help = "用 Manim 生成动画视频 / Render an animation with Manim"
+    animate = sub.add_parser("animate", help=animate_help, description=animate_help)
+    animate.add_argument("workspace", type=Path, metavar="WS", help="工作区目录 / Workspace folder")
+    animate.add_argument("scene_file", metavar="SCENE_FILE",
+                         help="工作区里的 animations/scene.py 等文件 / A file such as animations/scene.py in the workspace")
+    animate.add_argument("--scene", metavar="NAME", help="Manim 场景的类名 / Class name of the Manim scene")
+    animate.add_argument("--quality", choices=("low", "medium"), default="low",
+                         help="视频画质，默认 low / Video quality, low by default")
     hook = sub.add_parser("hook", help="run a Max hook using JSON from stdin")
     hook.add_argument("event", choices=("session-start", "pre-commit-guard"))
     hook.add_argument("--client", choices=("claude", "codex"), default="claude")
@@ -131,6 +158,12 @@ def main():
             return sync_command(args.check)
         if args.action == "doctor":
             return doctor_command(ROOT, args.workspace, args.json, args.lang)
+        if args.action == "tools":
+            return tools_command(args)
+        if args.action == "sym-check":
+            return sym_check_command(args.expr_a, args.expr_b, args.json)
+        if args.action == "animate":
+            return animate_command(args.workspace, args.scene_file, args.scene, args.quality)
         if args.action == "next":
             return next_command(ROOT, args.workspace, args.json, args.lang)
         if args.action == "record":

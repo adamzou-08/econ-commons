@@ -1,10 +1,11 @@
-"""Read the evidence used by the guide. Only init and confirm-scope write choices or scope."""
+"""Read guide evidence and update local workspace preferences."""
 import json
+import math
 import zlib
 from zipfile import BadZipFile, ZipFile
 
 from . import learner
-from .portable import digest, json_bytes, local_file
+from .portable import digest, json_bytes, local_file, write_atomic
 from .review import ROLES, request_output, review_path, verify
 from .workspace import (
     DOCUMENTS, confirmation_inputs, demand, lesson, nonempty, optional_metadata, segment_label, valid_segment_name,
@@ -13,6 +14,37 @@ from .workspace import (
 
 def preferences(workspace):
     return optional_metadata(workspace, "progress.json")
+
+
+def _finite_json_number(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(text)
+    return value
+
+
+def update_preferences(workspace, **fields):
+    """Update an existing preferences object without replacing unreadable data."""
+    demand(not workspace.is_symlink(), "请选择实际的工作区目录。 / Choose the workspace folder itself.")
+    try:
+        path = local_file(workspace, "progress.json")
+        original = path.read_bytes()
+    except (OSError, ValueError) as error:
+        raise ValueError(f"无法读取 progress.json。 / Could not read progress.json. {error}") from error
+    try:
+        data = json.loads(original, parse_float=_finite_json_number, parse_constant=_finite_json_number)
+    except (ValueError, RecursionError) as error:
+        raise ValueError("progress.json 需要有效的 JSON 内容。 / Use valid JSON in progress.json.") from error
+    demand(isinstance(data, dict), "progress.json 必须是 JSON 对象。 / progress.json must contain a JSON object.")
+    data.update(fields)
+
+    try:
+        updated = json_bytes(data)
+        demand(local_file(workspace, "progress.json").read_bytes() == original,
+               "progress.json 刚有改动，请重试。 / progress.json changed. Please try again.")
+        write_atomic(path, updated)
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"无法保存 progress.json。 / Could not save progress.json. {error}") from error
 
 
 def workspaces(root):

@@ -55,6 +55,13 @@ def available_module(name):
         return False
 
 
+def manim_launcher():
+    executable = shutil.which("manim")
+    if executable:
+        return [executable]
+    return [sys.executable, "-m", "manim"] if available_module("manim") else []
+
+
 def has_repository_marker(root):
     """Read the checkout's single-line project name on Python 3.9 and later."""
     if not (root / "tutormax").is_dir():
@@ -144,7 +151,7 @@ def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
             "Sync the files from the repository root. On macOS run `python3 -m tutormax sync`. On Windows run `py -3 -m tutormax sync`.")
 
     optional_tools = {
-        "manim": bool(shutil.which("manim")) or available_module("manim"),
+        "manim": bool(manim_launcher()),
         "sympy": available_module("sympy"),
         "wolframscript": bool(shutil.which("wolframscript")),
     }
