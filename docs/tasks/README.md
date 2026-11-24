@@ -13,5 +13,6 @@
 | [T-08](T-08.md) | Pro 正式版：版本闸门、网站预构建 ZIP、对接检查（sol） | T-02 | ✅ 已合并 |
 | [T-09](T-09.md) | 学习证据记录：用学生的独立作答决定下一节（astra） | T-07 | ✅ 已合并 |
 | [T-10](T-10.md) | 一段接一段：`init --continue-from`、`label`、上一段遗留单元 `carry_over`（sol） | T-09 | ✅ 已合并 |
-| [T-11](T-11.md) | 验收脚本：一条命令跑完 Max 的验收流程（sol） | T-10 | 🔧 进行中 |
-| [T-12](T-12.md) | 可选工具：`tools`、`sym-check`、`animate`（sol） | T-10 | 🔧 进行中 |
+| [T-11](T-11.md) | 验收脚本：一条命令跑完 Max 的验收流程（sol） | T-10 | ✅ 已合并 |
+| [T-12](T-12.md) | 可选工具：`tools`、`sym-check`、`animate`（sol） | T-10 | ✅ 已合并 |
+| [T-13](T-13.md) | 讲法整理：七段式 `pedagogy.md` 的模板、检查与学生确认（sol） | T-12 | 🔧 进行中 |

@@ -194,4 +194,10 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
 - `local/` 里的文件不要提交到 git，也不要上传；提交前的隐私检查会拦下来。
 - 课件版权属于学校，只在本机使用。
 - 拿不准的地方要直接说出来，比如页码看不清、两份资料互相矛盾。把它们写进 `scope.json`，或交给审查员。
-- 对方想要动画或符号计算时，告诉他这是可选工具，下一版会带他安装。现在先把他的选择记进 `local/<短名>/progress.json` 的 `tools`。
+- **可选工具（SymPy 核对算式、Manim 做动画）**：第一次上课前问一次，或者对方提到动画、想核对算式时再问。
+  1. 运行 `python3 -m tutormax tools`，用一两句人话说明两个工具各做什么。不装也能正常上课。
+  2. 对方想装：照输出里他那个系统的安装命令，由你运行（弹出权限确认就点「允许」）。装不上就如实说，先不用工具继续。
+  3. 记下选择：`python3 -m tutormax tools --workspace local/<短名> --choose sympy,manim`（只选一个就只写一个；都不要就用 `--none`）。
+  4. 上课时：
+     - 讲题前想核对代数或微积分结果：`python3 -m tutormax sym-check "<式子A>" "<式子B>"`，结果是 `equal` 才算对上。
+     - 「看见」块需要动起来时：把 Manim 场景写进 `local/<短名>/animations/<名字>.py`，运行 `python3 -m tutormax animate local/<短名> animations/<名字>.py`，视频在 `local/<短名>/media/`，打开给对方看。
