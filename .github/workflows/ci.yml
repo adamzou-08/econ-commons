@@ -20,6 +20,7 @@ jobs:
       - name: Privacy and copyright gate
         run: python scripts/privacy_check.py
 
+  # macOS is covered by local runs on a Mac (python3 and /usr/bin/python3); see docs/dev/CONTRIBUTING.md.
   test:
     needs: privacy
     strategy:
@@ -27,7 +28,6 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, python: "3.13" }
-          - { os: macos-latest, python: "3.13" }
           - { os: windows-latest, python: "3.13" }
     runs-on: ${{ matrix.os }}
     steps:
@@ -37,14 +37,3 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Unit tests
         run: python -m unittest discover -s tests -v
-
-  macos-system-python:
-    # the python3 that ships with macOS (Xcode / Command Line Tools) is what most students will run
-    needs: privacy
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Unit tests with macOS system python3
-        run: |
-          /usr/bin/python3 --version
-          /usr/bin/python3 -m unittest discover -s tests -v

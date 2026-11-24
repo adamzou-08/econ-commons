@@ -24,7 +24,8 @@
 1. Claude 写任务单 `docs/tasks/T-xx.md`：目标、不做什么、可改文件、验收标准。
 2. GPT 在独立 worktree（分支 `gpt/T-xx`）里完成。**GPT 不 commit、不 push、不切分支、不改 git 配置**；改动留在工作区，最后写 `docs/tasks/T-xx.report.md`（改了什么、怎么验证、没做到的、需要谁决定的）。
 3. Claude 读 diff、复跑测试和隐私检查、必要时修改，然后以维护者署名提交到 `gpt/T-xx` 并合并进 `main`。
-4. CI（macOS、Windows、Linux）全绿才算完成。
+4. CI（Linux、Windows）全绿，并且在本机 Mac 上用 `python3` 和 macOS 自带的 `/usr/bin/python3` 各跑一遍全部测试，才算完成。
+   - 2026-11-24 维护者决定：CI 不再跑 macOS。GitHub 的 macOS runner 长期排不上队，macOS 由合并前的本机测试覆盖。
 
 ## 硬规则
 
