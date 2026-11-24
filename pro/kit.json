@@ -1175,11 +1175,17 @@
         "zh": "12_示范对话.md"
       },
       "purpose": {
-        "en": "Await example teaching dialogues from the maintainer.",
-        "zh": "待维护者提供示范对话。"
+        "zh": "三段上课样板（理解、应试、复习续课），标出每一步用的是哪条教学规则。",
+        "en": "Three sample lessons (understanding, exam practice, review) with each move tagged by its teaching rule (Chinese with English terms)."
       },
       "source": "common/example-dialogues.md",
-      "status": "gated"
+      "status": "ready",
+      "site": {
+        "asset": "example-dialogues.md",
+        "kind": "method-doc",
+        "zh": "示范对话",
+        "en": "Sample lessons"
+      }
     },
     {
       "course": "common",
@@ -1190,12 +1196,18 @@
         "zh": "13_教学风格测试.md"
       },
       "purpose": {
-        "en": "Await teaching style tests from the maintainer.",
-        "zh": "待维护者提供教学风格测试。"
+        "zh": "检查 AI 是否按教学规范上课：15 条对话测试和 14 条教案自查清单。",
+        "en": "Check that the AI teaches by the protocol: 15 conversation tests and a 14-point lesson self-check (Chinese with English terms)."
       },
       "source": "common/style-tests.md",
-      "status": "gated"
+      "status": "ready",
+      "site": {
+        "asset": "style-tests.md",
+        "kind": "method-doc",
+        "zh": "教学风格测试",
+        "en": "Teaching style tests"
+      }
     }
   ],
-  "version": "0.9.1"
+  "version": "1.0.0"
 }

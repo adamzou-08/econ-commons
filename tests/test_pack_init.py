@@ -22,10 +22,10 @@ class PackInitTest(TemporaryTestCase):
                 manifest = json.loads((workspace / "pack.json").read_bytes())
                 self.assertEqual((manifest["id"], manifest["version"]), (cid, kit["version"]))
                 self.assertEqual(datetime.fromisoformat(manifest["imported_at"]).utcoffset(), timedelta(0))
-                self.assertEqual(manifest["pending"], [
-                    {"source": "common/example-dialogues.md", "name": "12_示范对话.md", "max": "pedagogy"},
-                    {"source": "common/style-tests.md", "name": "13_教学风格测试.md", "max": "pedagogy"},
-                ])
+                mine = [e for e in kit["entries"] if e.get("max") and e["course"] in ("common", cid)]
+                self.assertEqual(manifest["pending"], [{"source": e["source"], "name": e["names"]["zh"], "max": e["max"]}
+                                                       for e in mine if e["status"] == "gated"])
+                pedagogy_names = {e["names"]["zh"] for e in mine if e["max"] == "pedagogy" and e["status"] == "ready"}
 
                 zip_path = next(item["path"] for item in release["kits"]
                                 if (item["course"], item["lang"]) == (cid, "zh"))
@@ -34,7 +34,7 @@ class PackInitTest(TemporaryTestCase):
                     expected = {}
                     for member in archive.namelist():
                         name = member[len(prefix):]
-                        if name.startswith("06_教学方法/") or name == "11_TEACHING_SKILL.md":
+                        if name.startswith("06_教学方法/") or name in pedagogy_names:
                             expected[f"pedagogy/{name}"] = archive.read(member)
                         elif name.startswith(("07_", "08_", "09_公式表_", "10_章节笔记/")):
                             expected[f"inputs/reference/{name}"] = archive.read(member)

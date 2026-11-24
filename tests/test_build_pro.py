@@ -169,6 +169,9 @@ class ProGateTest(TemporaryTestCase):
         self.pro = self.temp / "pro"
         shutil.copytree(ROOT / "pro", self.pro)
         self.kit = json.loads((self.pro / "kit.json").read_bytes())
+        # Gate tests add draft and gated fixtures, so they start from a 0.x kit whatever the real version is.
+        self.kit["version"] = "0.9.0"
+        save(self.pro / "kit.json", self.kit)
         self.out = self.temp / "out"
 
     def add_entry(self, source, name, data, *, course="common", language="both", status="ready"):
@@ -307,6 +310,7 @@ class ProGateTest(TemporaryTestCase):
                        status="draft", language="en", course="econ0005")
         self.add_entry("courses/pending.md", "future.md", b"Still gated.\n",
                        status="gated", language="en", course="econ0005")
+        self.add_entry("common/pending-common.md", "pending-common.md", None, status="gated")
         for preview in (False, True):
             release = self.build(preview=preview)
             for item in release["kits"]:
@@ -315,8 +319,8 @@ class ProGateTest(TemporaryTestCase):
                     members = {name.split("/", 1)[1]: archive.read(name) for name in archive.namelist()}
                 manifest = json.loads(members["manifest.json"])
                 pending = {entry["source"] for entry in manifest["pending"]}
-                self.assertIn("common/example-dialogues.md", pending)
-                self.assertNotIn("12_示范对话.md", members)
+                self.assertIn("common/pending-common.md", pending)
+                self.assertNotIn("pending-common.md", members)
                 self.assertNotIn("future.md", members)
                 self.assertEqual("courses/pending.md" in pending, matches_scope)
                 self.assertEqual("draft.md" in members, preview and matches_scope)
