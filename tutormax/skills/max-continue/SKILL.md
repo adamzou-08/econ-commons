@@ -1,20 +1,75 @@
 ---
 name: max-continue
-description: 学习者说「继续」「Continue」「接着上次」「开新的一段」「下一段」，或者打开 AI 时已经有课程工作区、想接着做时使用。先找出上次停在哪一段、哪一步，再按 max-start 的对应步骤继续。
+description: 学习者说「继续」「Continue」「出一个包」「讲一下 X」、放了新的 PPT，或者带回上课的聊天记录、课后报告时使用。设置没做完就接着做设置；做完了就出一个课程包，或者把聊天记录整理进学习档案。
 ---
 
-# 继续 Max
+# 继续 Max：出包和课后回流
 
-1. 运行 `python3 -m tutormax next --json`（Windows 上没有 `python3` 时，用 `py -3 -X utf8 -m tutormax`）。
-   - `local/` 下有多个工作区时，`next` 会列出来，`workspace_details` 给出每个的 `label` 和 `previous`（它接着哪一段）。
-   - 同一门课的几段连成一条线。`previous` 是上一段的目录名，对应 `workspace` 路径的最后一段。没有被别的工作区写成 `previous` 的那一个，是这门课最新的一段。
-   - 用选择题请对方选，选项写 `label`，把每门课最新的一段放在前面。
-2. 用一两句话复述现在的进度：
-   - 「上次你在 <课程> 的 <label>，第 N/7 步：<标题>。」
-   - 如果 `changed` 不为空，再补一句：「你换过 <文件>，所以要回到 <步骤> 重新确认。」
-   - 如果 `local/<工作区>/sessions/` 里有续课记录，读最新的一份，补一句「上次学到 <单元>，卡在 <哪里>」。
-   - 如果现在是第 4 步，而且有 `carry_over`：先说它的 `summary`，再按 `max-start` 第 4 步「这一段学什么」提选项。
-   - 如果现在是第 6 步（上课），`next` 会带一个 `learning` 字段。用一句话说出掌握情况和今天先做什么，例如：「U1 你已经能独立做对了；U2 上次是靠提示做对的，今天先做一道 U2 的新题。」细节用 `python3 -m tutormax progress local/<工作区> --json` 查。
-   - 如果有 `next_segment`（这一段已经导出），或者对方说「开新的一段」：按 `max-start` 第 7 步「开新的一段」做。
-3. 然后按 `max-start` 中对应步骤的做法继续：先读 `max-start` skill 里那一节，再做。
-4. 遵守 `max-start` 的全程规则：每一步前都运行 `next`，一次只问一件事，讲人话，命令由你来运行。
+遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --json`，一次只问一件事，讲人话，命令由你运行。
+
+## 0 先看现在在哪
+
+- `local/` 下有多门课时，`next` 会列出来，用选择题请他选。
+- `current.id` 是 `migrate`：这是旧版 Max 的工作区。用一句话说明「Max 换了新结构，要整理一下文件夹，内容不变」，运行 `next` 给出的迁移命令，再继续。
+- `current.id` 是设置向导的步骤（`environment` … `learner`）：说「设置还差第 N/8 步」，按 `max-start` 对应的那一节做。
+- 其余情况在出包循环里，按下面对应的一节做。开口第一句说「<课程> · 第 <编号> 包 · <步骤>」。
+- 他带来了聊天记录或课后报告：先做第 6 节，再回到循环。
+
+## 1 新的一包（`pack_new`）
+
+1. 他放了 PPT，或者说「讲一下 X」。按周的课程，`next` 会提示这次是第几包、该用哪一周的课件。
+   - 放了新文件：先运行 `python3 -m tutormax materials local/<课程> --scan`。
+2. **先问这一包用什么语言讲**：「中文讲解，保留 English 术语」或「English」。
+3. 运行 `python3 -m tutormax new-pack local/<课程> --language zh|en --label "<短名字>"`。短名字例如 `Week 7`、`P1.3 Quadratics`、`2023 Paper 1`。
+
+## 2 定范围（`pack_scope`）
+
+1. 只读和这一包有关的部分：syllabus 或考纲的对应小节、这一包的 slides；还有 `next` 的 `review_first`（学习档案算出的薄弱点）。
+2. 给 2–3 个范围选项，每个一行：学什么、大概多长时间、为什么建议它。`review_first` 不为空时，至少一个选项要先复习这些点，并说出原因。最后一项留给「我自己写」。**由他决定**。
+3. 按选定的范围列目标，编号，每条一句话，注明出处页码或小节，写进这一包 `scope.json` 的 `targets`（每条 `id`、`label`、`refs`）。
+   - syllabus 和 slides 都登记了时，每条目标的 `refs` 两类都要写。
+   - 自建课程可以对照外校公开课纲补缺口：只作建议，他同意了才加；外校的重点不等于本校考点。
+4. 他确认后运行 `python3 -m tutormax confirm-scope local/<课程>`。
+
+`next` 显示 `stale`（资料改过）：告诉他哪个文件变了，重新核对目标，再确认一次。
+
+## 3 写教案和双审（`pack_lesson`）
+
+- **子步 `write_lesson`**：先说「我在写教案，需要几分钟」。
+  - 讲法照 `local/<课程>/pedagogy/TEACHING_SKILL.md`（迁移来的旧课程也看 `pedagogy.md`）。
+  - `review_first` 不为空时，`TEACHER.md` 开头先写 `## 开场复习`（不带 U 编号）：每个薄弱点一道小题，附依据。
+  - `TEACHER.md` 的单元从 `## U1` 编号；每个单元有应试做法、直觉或图示、一次停下来提问、一道变式题。`PRACTICE.md` 从 `## Q1` 编号，`ANSWERS.md` 与之一一对应。
+- **子步 `request_reviews` / `fix_findings`**：按 `max-review` 做。对他说：「两位审查员会分别独立检查：一位看有没有漏掉课程要求，一位把每道题重新做一遍。」
+- 他选过 Manim、教案里有需要动起来的「看见」块：派动画制作员 `animator`，视频放在这一包的 `media/`。
+- 完成标志：`python3 -m tutormax check local/<课程>` 显示 `PASS`。
+
+## 4 导出（`pack_export`）
+
+运行 `python3 -m tutormax pack local/<课程>`，告诉他 ZIP 在哪里。ZIP 里有教案、练习、图和视频、开课指令 `START.md`、课后报告格式；不含他的课件。
+
+## 5 去聊天里上课（`pack_teach`）
+
+告诉他：
+
+1. 打开 ChatGPT 或 Claude 的网页或 App，新开一个聊天，把 ZIP 传上去，再把 `START.md` 的内容粘进去，就开始上课。
+2. 下课时，上课的 AI 会输出一段「课后报告」。
+3. 把**整段聊天记录**带回这里：导出、复制粘贴，或者截图都可以；课后报告一起带来。
+4. 用其他 AI 上课也可以，但教学日志可能记不上。
+
+想直接出下一包：回到第 1 节。
+
+## 6 带回聊天记录（课后回流）
+
+学习档案没开（`setup` 里 `learner` 是 `skipped`）：问他要不要打开，`python3 -m tutormax setup local/<课程> --done learner`；不要就只读一遍，说说你的观察，不写档案。
+
+1. 把聊天记录原文存进这一包的 `feedback/` 文件夹，文件名写日期。
+2. **逐轮读完整的聊天记录，给每一次作答打标签**。课后报告只作参考：它由另一个模型写，可能不全或不准，以聊天原文为准。
+   - 哪些算作答：学生对练习题（Q 编号）、变式（`U2-v1`）或课中提问给出的答案。
+   - 每次作答写：在第几轮（`turn`）、哪个单元（`unit`，这一包的 U 编号）、哪道题（`item`，课中提问写 `null`）、`result`（`correct`、`partial`、`wrong`）、是不是这道题第一次作答（`first_try`）、作答前给了几次提示（`hints`）、错误类型（`error_type`：`concept`、`procedure`、`arithmetic`、`sign`、`notation`、`reading`、`other`；答对写 `null`）、上课 AI 前一步用的讲法（`after`：`example`、`diagram`、`derivation`、`analogy`、`none`）、一句学生原话做证据（`evidence`）。
+   - 学生说「懂了」「会了」：写进 `self_reports`，**不算作答**。
+   - 看不清对错、或者找不到对应单元：不要猜，跳过这一次，最后告诉他跳过了哪几处。
+   - 格式按 `docs/design/max-v2.md` 第 9 节，写成 `packs/<编号>/feedback/labels-<日期>.json`。
+3. 运行 `python3 -m tutormax ingest local/<课程> packs/<编号>/feedback/labels-<日期>.json`。
+   - 有条目被拒：照输出的说明改标注，再导入一次（重复导入不会重复计数）。
+4. 运行 `python3 -m tutormax trace local/<课程>`，用两三句人话告诉他：哪些知识点掌握得好、哪些还不熟、哪天该复习。只说统计出来的事实，不评价人。
+5. 说一句：「下一个包会先复习这些。」然后问他要不要现在出下一包。

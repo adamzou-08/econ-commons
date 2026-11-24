@@ -12,7 +12,6 @@ PATTERN = re.compile(r"\becon|\bucl\b|moodle|本周|this\s+week\b", re.IGNORECAS
 ALLOWED = (
     (None, "ECON Commons"),  # the project's name, not a course
     ("tutormax/cli.py", "EconCommonsBackups"),  # default backup folder, named after the project
-    ("tutormax/skills/max-start/SKILL.md", "ECON 课程包用的是 Moodle"),  # the one example for the ECON packs
 )
 
 
