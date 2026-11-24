@@ -10,6 +10,7 @@ from .guide import next_command
 from .hooks import hook_command
 from .learner import progress_command, record_command
 from .pack import pack
+from .pedagogy import pedagogy_command
 from .progress import guide_request_output
 from .review import ROLES, verify
 from .sync import ROOT, sync_command
@@ -67,8 +68,8 @@ def main():
     parser = argparse.ArgumentParser(prog="tutormax", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True,
-                                metavar="{doctor,init,next,record,progress,confirm-scope,demo,request,check,pack,backup,"
-                                        "restore,sync,hook,tools,sym-check,animate}")
+                                metavar="{doctor,init,next,record,progress,pedagogy,confirm-scope,demo,request,check,pack,"
+                                        "backup,restore,sync,hook,tools,sym-check,animate}")
     create = sub.add_parser("init")
     create.add_argument("workspace", type=Path)
     route = create.add_mutually_exclusive_group(required=True)
@@ -97,6 +98,14 @@ def main():
     progress.add_argument("workspace", type=Path)
     progress.add_argument("--json", action="store_true")
     progress.add_argument("--lang", choices=("zh", "en"))
+    pedagogy = sub.add_parser("pedagogy", help="整理和确认讲法 / Prepare and confirm a teaching approach")
+    pedagogy.add_argument("workspace", type=Path, metavar="WS")
+    pedagogy_action = pedagogy.add_mutually_exclusive_group(required=True)
+    pedagogy_action.add_argument("--template", action="store_true", help="写入七段模板 / Write the seven-section template")
+    pedagogy_action.add_argument("--status", action="store_true", help="查看各段的填写情况 / See which sections are filled")
+    pedagogy_action.add_argument("--confirm", action="store_true", help="保存学生的确认 / Save the learner's confirmation")
+    pedagogy.add_argument("--json", action="store_true", help="输出 JSON / Print JSON")
+    pedagogy.add_argument("--lang", choices=("zh", "en"), help="文字输出语言 / Language for text output")
     confirm = sub.add_parser("confirm-scope", help="保存已同意的学习范围 / Save the agreed scope")
     confirm.add_argument("workspace", type=Path)
     for name in ("demo", "request", "check", "pack"):
@@ -170,6 +179,8 @@ def main():
             return record_command(args)
         if args.action == "progress":
             return progress_command(args.workspace, args.json, args.lang)
+        if args.action == "pedagogy":
+            return pedagogy_command(args)
         if args.action == "confirm-scope":
             confirm_scope(args.workspace)
             print("学习范围已确认。 / Scope confirmed.")

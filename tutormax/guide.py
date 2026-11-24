@@ -6,6 +6,7 @@ from pathlib import Path
 from .doctor import diagnose
 from .learner import suggestion_line, teach_summary
 from .packs import catalogue
+from .pedagogy import pedagogy_summary
 from .portable import json_bytes
 from .progress import carry_over, current_export, pack_info, preferences, review_issues, scope_changes, workspaces
 from .tools import tool_summary
@@ -125,6 +126,8 @@ def next_step(root, cwd, workspace=None, running_in=None):
         result = dict(schema=1, workspace=name, label=label, route=route, pack=pack, packs=packs,
                       current=dict(id=step, n=n, sub=sub, status=status), steps=steps,
                       you_do=you, ai_does=ai, missing=list(missing), changed=list(changed), commands=list(commands))
+        if route == "own":
+            result["pedagogy"] = pedagogy_summary(workspace)
         if len(choices) > 1:
             result["workspaces"] = [display_path(path, cwd) for path in choices]
             if step == "route":

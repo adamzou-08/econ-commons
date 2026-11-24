@@ -149,8 +149,9 @@ def continued_teaching(previous):
         if path.is_symlink() or path.exists():
             files[name] = local_file(previous, name).read_bytes()
 
-    folder = previous / "pedagogy"
-    pending = [folder] if folder.is_symlink() or folder.is_dir() else []
+    # Teaching files plus the learner's own teaching materials (not course content).
+    pending = [folder for folder in (previous / "pedagogy", previous / "inputs" / "pedagogy")
+               if folder.is_symlink() or folder.is_dir()]
     while pending:
         path = pending.pop()
         name = path.relative_to(previous).as_posix()
@@ -196,10 +197,17 @@ def continue_workspace(workspace, previous, language, author):
     if language is None:
         language = scope["language"]
     demand(nonempty(language) and nonempty(author), "请填写学习语言和作者会话。 / Supply a language and author session.")
-    tools = optional_metadata(previous, "progress.json").get("tools")
+    settings = optional_metadata(previous, "progress.json")
+    tools = settings.get("tools")
     course = scope["course"]
     contents = initial_files(course, language, author, sources, previous=previous.name,
                              tools=tools if isinstance(tools, bool) else None)
+    confirmed = settings.get("pedagogy_confirmed")
+    if isinstance(confirmed, dict):
+        # The hash still has to match the copied pedagogy.md to count as confirmed.
+        carried = json.loads(contents["progress.json"])
+        carried["pedagogy_confirmed"] = confirmed
+        contents["progress.json"] = json_bytes(carried)
     contents.update(files)
     contents.update(teaching)
     try:
