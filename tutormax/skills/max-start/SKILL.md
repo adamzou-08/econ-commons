@@ -54,6 +54,7 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
   1. 问课程名称，以及这次想学会什么，1–3 句话即可。
   2. 运行 `python3 -m tutormax init local/<短名> --course "<课程名>" --language <语言> --author-session <作者标识>`。
   3. 问对方有没有一两条自己认可的讲法，例如「先举例再给公式」「每步都要检查条件」。有就写进 `pedagogy.md`，没有就先空着。
+  4. 他想把自己的笔记、喜欢的老师或视频的讲法系统整理一下时，按 `max-pedagogy` 做；也可以以后再说「整理我的讲法」。
 
 ### 3 放资料（`materials`）
 
