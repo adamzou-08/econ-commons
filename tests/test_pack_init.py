@@ -23,7 +23,6 @@ class PackInitTest(TemporaryTestCase):
                 self.assertEqual((manifest["id"], manifest["version"]), (cid, kit["version"]))
                 self.assertEqual(datetime.fromisoformat(manifest["imported_at"]).utcoffset(), timedelta(0))
                 self.assertEqual(manifest["pending"], [
-                    {"source": "common/TEACHING_SKILL.md", "name": "11_TEACHING_SKILL.md", "max": "pedagogy"},
                     {"source": "common/example-dialogues.md", "name": "12_示范对话.md", "max": "pedagogy"},
                     {"source": "common/style-tests.md", "name": "13_教学风格测试.md", "max": "pedagogy"},
                 ])
@@ -35,7 +34,7 @@ class PackInitTest(TemporaryTestCase):
                     expected = {}
                     for member in archive.namelist():
                         name = member[len(prefix):]
-                        if name.startswith("06_教学方法/"):
+                        if name.startswith("06_教学方法/") or name == "11_TEACHING_SKILL.md":
                             expected[f"pedagogy/{name}"] = archive.read(member)
                         elif name.startswith(("07_", "08_", "09_公式表_", "10_章节笔记/")):
                             expected[f"inputs/reference/{name}"] = archive.read(member)

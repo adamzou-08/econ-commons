@@ -1154,11 +1154,17 @@
         "zh": "11_TEACHING_SKILL.md"
       },
       "purpose": {
-        "en": "Await the core teaching protocol from the maintainer.",
-        "zh": "待维护者提供核心教学规范。"
+        "en": "The maintainer's teaching protocol: seven sections, moves drawn from 3Blue1Brown and Yigaoshu with sources (Chinese with English terms).",
+        "zh": "维护者的教学规范：七段格式，讲法来自 3Blue1Brown 与一高数，并注明出处。"
+      },
+      "site": {
+        "asset": "teaching-skill.md",
+        "en": "Teaching protocol",
+        "kind": "method-doc",
+        "zh": "教学规范"
       },
       "source": "common/TEACHING_SKILL.md",
-      "status": "gated"
+      "status": "ready"
     },
     {
       "course": "common",
@@ -1191,5 +1197,5 @@
       "status": "gated"
     }
   ],
-  "version": "0.9.0"
+  "version": "0.9.1"
 }

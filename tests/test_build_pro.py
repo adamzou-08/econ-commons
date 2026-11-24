@@ -315,8 +315,8 @@ class ProGateTest(TemporaryTestCase):
                     members = {name.split("/", 1)[1]: archive.read(name) for name in archive.namelist()}
                 manifest = json.loads(members["manifest.json"])
                 pending = {entry["source"] for entry in manifest["pending"]}
-                self.assertIn("common/TEACHING_SKILL.md", pending)
-                self.assertNotIn("09_TEACHING_SKILL.md", members)
+                self.assertIn("common/example-dialogues.md", pending)
+                self.assertNotIn("12_示范对话.md", members)
                 self.assertNotIn("future.md", members)
                 self.assertEqual("courses/pending.md" in pending, matches_scope)
                 self.assertEqual("draft.md" in members, preview and matches_scope)
