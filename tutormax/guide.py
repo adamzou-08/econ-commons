@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from .doctor import diagnose
+from .learner import suggestion_line, teach_summary
 from .portable import json_bytes
 from .progress import current_export, pack_info, preferences, review_issues, scope_changes, workspaces
 from .workspace import DOCUMENTS, KINDS, PRIMARY, confirmation_inputs, lesson_documents, nonempty, read_scope, scope_inputs
@@ -217,8 +218,10 @@ def next_step(root, cwd, workspace=None, running_in=None):
     if preferences(workspace).get("tools") is True:
         ai = words("我会按需用动画或符号计算讲解，也能帮你导出或备份。",
                    "I’ll use animation or symbolic maths where helpful. You can also export or back up.")
-    return at("teach", words("选一个目标，或从第一道练习开始。", "Pick a goal or start the first exercise."),
-              ai, commands=[command("pack", name), command("backup", name)], exported=current_export(workspace, bundle))
+    result = at("teach", words("选一个目标，或从第一道练习开始。", "Pick a goal or start the first exercise."),
+                ai, commands=[command("pack", name), command("backup", name)], exported=current_export(workspace, bundle))
+    result["learning"] = teach_summary(workspace, bundle["anchors"])
+    return result
 
 
 def render(result, languages):
@@ -235,12 +238,15 @@ def render(result, languages):
         details = [item[lang] for item in result["missing"]]
         if result["changed"]:
             details.append(("有改动 · " if zh else "Changed · ") + ", ".join(result["changed"]))
-        return [
+        output = [
             ("当前 · " if zh else "Now · ") + title,
             ("你要做的 · " if zh else "You do · ") + result["you_do"][lang],
             ("AI 会做的 · " if zh else "AI does · ") + result["ai_does"][lang],
             ("还缺什么 · " if zh else "Missing · ") + (" ".join(" ".join(details).splitlines()) or ("齐了。" if zh else "Nothing.")),
         ]
+        if "learning" in result:
+            output.append(suggestion_line(result["learning"]["next"], lang))
+        return output
 
     progress = "  ".join(marks[row["status"]] + " " + TITLES[row["id"]][languages[0]] for row in result["steps"])
     return "\n".join([" / ".join(pair) for pair in zip(*(lines(lang) for lang in languages))] + [progress])

@@ -8,7 +8,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from tests._support import ROOT, TemporaryTestCase, cli, copy_max_sources, example, report_fixtures, save
-from tutormax.guide import next_step
+from tutormax.guide import next_step, render
 from tutormax.portable import digest, json_bytes
 from tutormax.review import ROLES
 from tutormax.workspace import DOCUMENTS, confirm_scope, init
@@ -209,7 +209,7 @@ class GuideTest(TemporaryTestCase):
         self.assert_step(self.guide(), "teach")
         self.assertTrue(self.run_cli("next").startswith("Now ·"))
         self.assertTrue(self.run_cli("next", "--lang", "zh").startswith("当前 ·"))
-        self.assertEqual(len(self.run_cli("next", "--lang", "en").splitlines()), 5)
+        self.assertEqual(len(self.run_cli("next", "--lang", "en").splitlines()), 6)
         self.assertEqual(self.guide("--lang", "en"), self.guide("--lang", "zh"))
         for data in (b"{", b"[]", b"\xff", b"[" * 2000 + b"]" * 2000, b'{"current":"export_backup","language":[]}', None):
             if data is None:
@@ -219,6 +219,60 @@ class GuideTest(TemporaryTestCase):
             self.assert_step(self.guide(), "teach")
         save(progress, {"language": "zh", "tools": True, "notes": ["Try an animation"]})
         self.assertIn("animation", self.guide()["ai_does"]["en"])
+
+    def test_teach_adds_progress_recommendation_without_changing_other_fields_or_gates(self):
+        ws = example(self.local)
+        confirm_scope(ws)
+        waiting = self.guide()
+        self.assertNotIn("learning", waiting)
+        self.run_cli("record", ws, "--unit", "U2", "--item", "Q2", "--kind", "self_report", "--note", "I understand.")
+        self.assertEqual(self.guide(), waiting)
+        self.fill_reviews(ws)
+        original = self.guide()
+        self.assertEqual(original["learning"]["counts"]["untouched"], 2)
+        self.run_cli("record", ws, "--unit", "U2", "--item", "Q2", "--kind", "attempt", "--result", "wrong",
+                     "--first-try", "--note", "Missed the holdout.")
+        after = self.guide()
+        report = json.loads(self.run_cli("progress", ws, "--json"))
+        self.assertEqual(after["learning"], {"counts": report["counts"], "next": report["next"]})
+        self.assertEqual(report["next"]["unit"], "U2")
+        self.assertEqual(report["next"]["action"], "reteach")
+        self.assertEqual({k: v for k, v in after.items() if k != "learning"},
+                         {k: v for k, v in original.items() if k != "learning"})
+        bilingual = self.run_cli("next").splitlines()
+        self.assertEqual(len(bilingual), 6)
+        previous_fields = {k: v for k, v in after.items() if k != "learning"}
+        self.assertEqual(render(previous_fields, ["zh", "en"]).splitlines(), bilingual[:4] + bilingual[-1:])
+        for lang in ("zh", "en"):
+            reason = report["next"]["reason"][lang]
+            self.assertIn(reason, bilingual[-2])
+            self.assertIn(reason, self.run_cli("next", "--lang", lang).splitlines()[-2])
+        with (ws / "learner/events.jsonl").open("ab") as stream:
+            stream.write(b"damaged row\n")
+        result = cli("next", "--json", cwd=self.temp)
+        self.assertEqual(json.loads(result.stdout), after)
+        self.assertIn("Skipped line 3.", result.stderr)
+        self.assertIn("PASS", self.run_cli("check", ws))
+        with ZipFile(self.run_cli("pack", ws).strip()) as archive:
+            self.assertNotIn("learner/events.jsonl", archive.namelist())
+        (ws / "reviews/math-check.json").unlink()
+        self.assertNotIn("learning", self.guide())
+        self.assertNotEqual(cli("check", ws).returncode, 0)
+        self.assertNotEqual(cli("pack", ws).returncode, 0)
+
+    def test_unreadable_learner_log_does_not_block_teach_or_guess_counts(self):
+        ws = example(self.local)
+        confirm_scope(ws)
+        self.fill_reviews(ws)
+        (ws / "learner/events.jsonl").mkdir(parents=True)
+        result = cli("next", "--json", cwd=self.temp)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Warning", result.stderr)
+        report = json.loads(result.stdout)
+        self.assert_step(report, "teach")
+        self.assertEqual(report["learning"]["next"]["action"], "unavailable")
+        self.assertIsNone(report["learning"]["next"]["unit"])
+        self.assertTrue(all(count is None for count in report["learning"]["counts"].values()))
 
     def test_archive_and_reports_are_rechecked_on_each_call(self):
         ws = example(self.local)

@@ -121,11 +121,29 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
 
 - 按 `TEACHER.md` 一次讲一小步，然后问一个具体问题，等对方回答。
 - 对方说「直接讲」时，再完整示范。
+- **对方每作答一次，马上记下来。** 命令由你运行，不用逐条念给对方听：
+
+  ```
+  python3 -m tutormax record local/<短名> --unit U2 --item Q3 --kind attempt --result wrong --hints 0 --first-try --note "把边际成本当成平均成本"
+  ```
+
+  - `--item`：`PRACTICE.md` 的题号。你现场出的变式写 `U2-v1`、`U2-v2`……，用 `progress` 给出的编号。
+  - `--first-try`：这道题**第一次**作答时一定要加；重做时不加。
+  - `--hints`：作答前你给了几次提示。也可以每给一次提示就记一条 `--kind hint`。
+  - `--result`：`correct`、`partial` 或 `wrong`。
+  - `--note`：一句话写他实际答了什么、错在哪。
+  - 对方说「懂了」「会了」：记一条 `--kind self_report`，然后出一道题让他做。自己说懂了不算掌握。
+- **每节开始、每讲完一个单元，运行 `python3 -m tutormax progress local/<短名> --json`**，按 `next.action` 决定接下来讲什么：
+  - `reteach`：换一种讲法重讲这个单元（例如从例题换到图示），再让他不看提示重做 `next.reason` 里点名的那道题。
+  - `consolidate`：出一道新变式，编号用 `next.variant`，不给提示，看他能不能一次做对。
+  - `advance`：进入 `next.unit`。
+  - `complete`：这次的范围都掌握了。建议导出备份，或者开始下一周。
+- 对方面前说人话，不念状态名。例如：「这道你是靠提示做对的，我们换一道新的，这次不给提示试试。」
 - 每次结束时写续课记录 `local/<短名>/sessions/<日期>.md`，内容：
   - 当前单元；
   - 他独立完成了什么；
   - 卡在哪里；
-  - 下一步。
+  - 下一步：照 `progress` 的建议写。
 
 ### 7 导出和备份（`export_backup`）
 

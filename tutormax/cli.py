@@ -8,6 +8,7 @@ from .backup import backup_workspace, list_backups, restore_workspace
 from .doctor import doctor_command
 from .guide import next_command
 from .hooks import hook_command
+from .learner import progress_command, record_command
 from .pack import pack
 from .progress import guide_request_output
 from .review import ROLES, verify
@@ -46,7 +47,7 @@ def main():
     parser = argparse.ArgumentParser(prog="tutormax", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="action", required=True,
-                                metavar="{doctor,init,next,confirm-scope,demo,request,check,pack,backup,restore,sync,hook}")
+                                metavar="{doctor,init,next,record,progress,confirm-scope,demo,request,check,pack,backup,restore,sync,hook}")
     create = sub.add_parser("init")
     create.add_argument("workspace", type=Path)
     route = create.add_mutually_exclusive_group(required=True)
@@ -59,6 +60,19 @@ def main():
     guide.add_argument("workspace", type=Path, nargs="?")
     guide.add_argument("--json", action="store_true")
     guide.add_argument("--lang", choices=("zh", "en"))
+    record = sub.add_parser("record", help="记录一次学习观察 / Record a learning event")
+    record.add_argument("workspace", type=Path)
+    record.add_argument("--unit", required=True, help="教案中的单元 / Unit in TEACHER.md")
+    record.add_argument("--item", required=True, help="练习题号或变式编号 / Practice question or unit variant")
+    record.add_argument("--kind", required=True, metavar="{attempt,hint,feedback,self_report}")
+    record.add_argument("--result", metavar="{correct,partial,wrong}", help="作答结果 / Attempt result")
+    record.add_argument("--hints", default=0, metavar="N", help="作答前的提示次数 / Number of hints before the attempt")
+    record.add_argument("--first-try", action="store_true", help="这是本题首答 / First attempt on this item")
+    record.add_argument("--note", required=True, help="一句话依据 / Brief observation")
+    progress = sub.add_parser("progress", help="查看各单元的作答依据和建议 / See learning evidence and the next lesson")
+    progress.add_argument("workspace", type=Path)
+    progress.add_argument("--json", action="store_true")
+    progress.add_argument("--lang", choices=("zh", "en"))
     confirm = sub.add_parser("confirm-scope", help="保存已同意的学习范围 / Save the agreed scope")
     confirm.add_argument("workspace", type=Path)
     for name in ("demo", "request", "check", "pack"):
@@ -97,6 +111,10 @@ def main():
             return doctor_command(ROOT, args.workspace, args.json, args.lang)
         if args.action == "next":
             return next_command(ROOT, args.workspace, args.json, args.lang)
+        if args.action == "record":
+            return record_command(args)
+        if args.action == "progress":
+            return progress_command(args.workspace, args.json, args.lang)
         if args.action == "confirm-scope":
             confirm_scope(args.workspace)
             print("学习范围已确认。 / Scope confirmed.")

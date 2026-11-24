@@ -46,8 +46,8 @@ Claude Code 和 Codex 都支持 skills（`SKILL.md`）、子代理和 hooks。Ma
 | --- | --- | --- | --- |
 | 先试一节样课再备整周 | anything-to-course | 不采纳 | — |
 | 对照外部课纲补范围缺口（只作建议，学生确认后才加） | Tutor Builder（借思路） | 采纳 | `max-start` 第 4 步，已写入 |
-| 七段教学规范 × 维护者风格库 | EduNUWA（MIT）× STYLE_KIT | 采纳，先出设计 | [design/teaching-skill.md](design/teaching-skill.md)；Pro 的 TEACHING_SKILL 用同一格式 |
-| 用学生的独立作答决定下一节 | learning-tutor（只借思路）、BloomTutor（MIT） | 采纳 | [T-09](tasks/T-09.md) |
+| 七段教学规范 × 维护者风格库 | EduNUWA（MIT）× STYLE_KIT | 采纳，已完成 | [design/teaching-skill.md](design/teaching-skill.md)；Pro 0.9.1 的 `TEACHING_SKILL.md` |
+| 用学生的独立作答决定下一节 | learning-tutor（只借思路）、BloomTutor（MIT） | 采纳，已完成 | [T-09](tasks/T-09.md)：`record`、`progress`，第 6 步 `next` 带 `learning` |
 | 数学审查员先盲解边界变式 | Tutor Builder | 不采纳 | — |
 
 同时修复：`check` 和 `pack` 在资料或目标改动后，要求重新确认范围，与 `next` 一致。
