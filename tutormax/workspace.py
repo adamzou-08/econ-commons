@@ -49,7 +49,7 @@ def create_workspace(workspace, contents, *, directories=()):
         ready = Path(staging) / "course"
         (ready / "inputs").mkdir(parents=True)
         (ready / "reviews").mkdir()
-        (ready / ".gitignore").write_text("*\n", encoding="utf-8")
+        (ready / ".gitignore").write_bytes(b"*\n")  # LF on every platform
         for name in directories:
             (ready / name).mkdir(parents=True, exist_ok=True)
         for name, data in contents.items():
