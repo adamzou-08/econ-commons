@@ -42,3 +42,19 @@ class WorkspaceTest(TemporaryTestCase):
         self.assertIn("2/3", (files / "TEACHER.md").read_text(encoding="utf-8"))
         self.assertIn("2/4 = 1/2", (files / "ANSWERS.md").read_text(encoding="utf-8"))
         self.assertIn("undefined", (files / "ANSWERS.md").read_text(encoding="utf-8"))
+
+
+class ScopeConfirmationTests(TemporaryTestCase):
+    def test_check_needs_a_fresh_confirmation_after_materials_change(self):
+        from tutormax.workspace import confirm_scope, demo, lesson
+        workspace = self.temp / "probability"
+        demo(workspace)
+        confirm_scope(workspace)
+        lesson(workspace)
+        slides = workspace / "inputs" / "slides.md"
+        slides.write_text(slides.read_text(encoding="utf-8") + "\nAn extra slide.\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "confirm-scope"):
+            lesson(workspace)
+        confirm_scope(workspace)
+        lesson(workspace)
+

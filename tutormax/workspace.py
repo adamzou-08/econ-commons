@@ -159,7 +159,14 @@ def confirm_scope(workspace):
 def lesson(workspace):
     raw_scope, scope = read_scope(workspace)
     demand(scope.get("confirmed") is True, "Confirm the scope with the learner first")
-    return lesson_documents(workspace, scope, scope_inputs(workspace, raw_scope, scope))
+    validated = scope_inputs(workspace, raw_scope, scope)
+    # check and pack must agree with `next`: a confirmation only covers the materials and goals it was given
+    recorded = scope.get("confirmed_inputs")
+    if recorded is not None:
+        demand(recorded == confirmation_inputs(scope, validated[-1]),
+               "范围确认后材料或目标变了，请重新确认范围（confirm-scope）。 / "
+               "The materials or goals changed after the scope was confirmed; confirm the scope again (confirm-scope).")
+    return lesson_documents(workspace, scope, validated)
 
 
 def lesson_documents(workspace, scope, validated_inputs):
