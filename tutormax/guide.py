@@ -7,8 +7,11 @@ from .doctor import diagnose
 from .learner import suggestion_line, teach_summary
 from .packs import catalogue
 from .portable import json_bytes
-from .progress import current_export, pack_info, preferences, review_issues, scope_changes, workspaces
-from .workspace import DOCUMENTS, KINDS, PRIMARY, confirmation_inputs, lesson_documents, nonempty, read_scope, scope_inputs
+from .progress import carry_over, current_export, pack_info, preferences, review_issues, scope_changes, workspaces
+from .workspace import (
+    DOCUMENTS, KINDS, PRIMARY, confirmation_inputs, lesson_documents, nonempty, optional_metadata, read_scope,
+    scope_inputs, segment_label, valid_segment_name,
+)
 
 
 def words(zh, en):
@@ -44,6 +47,24 @@ def display_path(path, cwd):
     return path.as_posix()
 
 
+def next_segment(workspace, cwd, name, author):
+    prefix, separator, suffix = workspace.name.rpartition("-")
+    if separator and suffix.isascii() and suffix.isdecimal():
+        number, width = int(suffix) + 1, len(suffix)
+    else:
+        prefix, number, width = workspace.name, 2, 1
+    candidate = workspace.with_name(f"{prefix}-{number:0{width}d}")
+    while candidate.exists() or candidate.is_symlink():
+        number += 1
+        candidate = candidate.with_name(f"{prefix}-{number:0{width}d}")
+    destination = display_path(candidate, cwd)
+    author_args = (f"--author-session={author}",) if author.startswith("-") else ("--author-session", author)
+    return dict(workspace=destination, command=command("init", destination, "--continue-from", name, *author_args),
+                message=words("这一段已导出，可以用下面的命令开下一段，沿用课程设置和讲法。",
+                              "This segment has been exported, and you can start the next one with the same settings "
+                              "and teaching approach using the command below."))
+
+
 def lesson_issue(error):
     message = str(error)
     for name in DOCUMENTS:
@@ -64,6 +85,7 @@ def next_step(root, cwd, workspace=None, running_in=None):
         if workspace.is_symlink() or not (workspace / "scope.json").is_file():
             workspace = None
     name = display_path(workspace, cwd) if workspace is not None else None
+    scope = None
     route = pack = None
     if workspace is not None:
         try:
@@ -98,11 +120,22 @@ def next_step(root, cwd, workspace=None, running_in=None):
                 row["status"] = "done"
         if exported:
             steps[-1]["status"] = "done"
-        result = dict(schema=1, workspace=name, route=route, pack=pack, packs=packs,
+        label = segment_label(workspace, scope) if workspace is not None else None
+        result = dict(schema=1, workspace=name, label=label, route=route, pack=pack, packs=packs,
                       current=dict(id=step, n=n, sub=sub, status=status), steps=steps,
                       you_do=you, ai_does=ai, missing=list(missing), changed=list(changed), commands=list(commands))
         if len(choices) > 1:
             result["workspaces"] = [display_path(path, cwd) for path in choices]
+            if step == "route":
+                details = []
+                for path, display in zip(choices, result["workspaces"]):
+                    metadata = optional_metadata(path, "scope.json")
+                    previous = metadata.get("previous")
+                    details.append(dict(workspace=display, label=segment_label(path, metadata),
+                                        previous=previous if valid_segment_name(previous) else None))
+                result["workspace_details"] = details
+        if step == "scope" and "previous" in scope:
+            result["carry_over"] = carry_over(workspace, scope["previous"])
         return result
 
     if workspace is None and not choices:
@@ -220,9 +253,12 @@ def next_step(root, cwd, workspace=None, running_in=None):
     if preferences(workspace).get("tools") is True:
         ai = words("我会按需用动画或符号计算讲解，也能帮你导出或备份。",
                    "I’ll use animation or symbolic maths where helpful. You can also export or back up.")
+    exported = current_export(workspace, bundle)
     result = at("teach", words("选一个目标，或从第一道练习开始。", "Pick a goal or start the first exercise."),
-                ai, commands=[command("pack", name), command("backup", name)], exported=current_export(workspace, bundle))
+                ai, commands=[command("pack", name), command("backup", name)], exported=exported)
     result["learning"] = teach_summary(workspace, bundle["anchors"])
+    if exported:
+        result["next_segment"] = next_segment(workspace, cwd, name, scope["author_session"])
     return result
 
 
@@ -237,6 +273,8 @@ def render(result, languages):
             title = (f"第 {current['n']}/7 步 " if zh else f"Step {current['n']}/7 ") + title
         if current["sub"]:
             title += " · " + SUBTITLES[current["sub"]][lang]
+        if result.get("label"):
+            title = result["label"] + " · " + title
         details = [item[lang] for item in result["missing"]]
         if result["changed"]:
             details.append(("有改动 · " if zh else "Changed · ") + ", ".join(result["changed"]))
@@ -248,10 +286,17 @@ def render(result, languages):
         ]
         if "learning" in result:
             output.append(suggestion_line(result["learning"]["next"], lang))
+        if "carry_over" in result:
+            output.append(result["carry_over"]["summary"][lang])
+        if "next_segment" in result:
+            output.append(result["next_segment"]["message"][lang])
         return output
 
     progress = "  ".join(marks[row["status"]] + " " + TITLES[row["id"]][languages[0]] for row in result["steps"])
-    return "\n".join([" / ".join(pair) for pair in zip(*(lines(lang) for lang in languages))] + [progress])
+    output = [" / ".join(pair) for pair in zip(*(lines(lang) for lang in languages))]
+    if "next_segment" in result:
+        output.append(result["next_segment"]["command"])
+    return "\n".join([*output, progress])
 
 
 def next_command(root, workspace, as_json, lang):

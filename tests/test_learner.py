@@ -30,7 +30,7 @@ class LearnerTest(TemporaryTestCase):
         self.assertEqual(receipt.returncode, 0, receipt.stderr)
         event_id = "467509d8a3ad461242cc99127f62405f078feb326175b2dda5466bf0c1aa2915"
         expected = {
-            "schema": 1, "counts": {"mastered": 0, "consolidate": 1, "reteach": 0, "untouched": 1},
+            "schema": 1, "label": "course", "counts": {"mastered": 0, "consolidate": 1, "reteach": 0, "untouched": 1},
             "units": [
                 {"unit": "U2", "status": "consolidate", "next_variant": "U2-v1", "evidence": [
                     {"id": event_id, "kind": "attempt", "item": "Q3", "first_try": True, "hints": 0,
@@ -49,6 +49,7 @@ class LearnerTest(TemporaryTestCase):
         en = cli("progress", self.ws, "--lang", "en").stdout
         both = cli("progress", self.ws).stdout
         for output in (zh, en, both):
+            self.assertEqual(output.splitlines()[0], "course")
             self.assertIn("Q3", output)
             self.assertIn(event_id[:12], output)
             self.assertIn("Identified the denominator.", output)

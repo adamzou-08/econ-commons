@@ -8,26 +8,33 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from .portable import digest, json_bytes, local_file
-from .workspace import HEADING, demand, nonempty
+from .workspace import HEADING, demand, nonempty, segment_label
 
 
 KINDS = ("attempt", "hint", "feedback", "self_report")
 RESULTS = {"correct": "答对", "partial": "部分答对", "wrong": "答错"}
 STATES = {"mastered": "已掌握", "consolidate": "需巩固", "reteach": "需补讲", "untouched": "未作答"}
+HEADING_WITH_TITLE = re.compile(HEADING.pattern + r"([^\n]*)", HEADING.flags)
+
+
+def lesson_headings(workspace):
+    demand(not workspace.is_symlink(), "请选择实际的工作区目录。 / Choose the workspace folder itself.")
+    sections = {}
+    for name, prefix in (("TEACHER.md", "U"), ("PRACTICE.md", "Q")):
+        try:
+            text = local_file(workspace, name).read_bytes().decode("utf-8")
+        except (ValueError, OSError) as exc:
+            raise ValueError(f"请检查能否读取 {name}。 / Check that {name} can be read. {exc}") from exc
+        matches = HEADING_WITH_TITLE.findall(text)
+        headings = [key for key, _ in matches]
+        demand(len(set(headings)) == len(headings) and all(key.startswith(prefix) for key in headings),
+               f"请在 {name} 中使用唯一的 {prefix} 编号。 / Use unique {prefix} headings in {name}.")
+        sections[name] = {key: title.strip() for key, title in matches}
+    return sections
 
 
 def lesson_anchors(workspace):
-    demand(not workspace.is_symlink(), "请选择实际的工作区目录。 / Choose the workspace folder itself.")
-    anchors = {}
-    for name, prefix in (("TEACHER.md", "U"), ("PRACTICE.md", "Q")):
-        try:
-            headings = HEADING.findall(local_file(workspace, name).read_bytes().decode("utf-8"))
-        except (ValueError, OSError) as exc:
-            raise ValueError(f"请检查能否读取 {name}。 / Check that {name} can be read. {exc}") from exc
-        demand(len(set(headings)) == len(headings) and all(key.startswith(prefix) for key in headings),
-               f"请在 {name} 中使用唯一的 {prefix} 编号。 / Use unique {prefix} headings in {name}.")
-        anchors[name] = headings
-    return anchors
+    return {name: list(headings) for name, headings in lesson_headings(workspace).items()}
 
 
 def validate_content(content, anchors):
@@ -178,6 +185,34 @@ def unit_progress(unit, events):
     return dict(unit=unit, status=status, evidence=evidence, next_variant=variant)
 
 
+def unresolved_first_error(evidence):
+    return next(ref["item"] for ref in evidence if ref.get("first_try") and ref["result"] == "wrong")
+
+
+def carry_reason(row):
+    evidence = row["evidence"]
+    if row["status"] == "reteach":
+        item = unresolved_first_error(evidence)
+        return dict(zh=f"{item} 首答答错，还没有独立改对。",
+                    en=f"The first attempt on {item} was wrong and still needs an independent correction.")
+
+    # Once a variant has been offered, mastery depends on a variant attempt.
+    variants = [ref for ref in evidence if ref["item"].startswith(row["unit"] + "-v")]
+    relevant = variants or evidence
+    attempt = next((ref for ref in reversed(relevant) if ref["kind"] == "attempt"), None)
+    if attempt is not None:
+        item, result = attempt["item"], attempt["result"]
+        if result == "partial":
+            return dict(zh=f"{item} 部分答对。", en=f"The answer to {item} was partially correct.")
+        if result == "wrong":
+            return dict(zh=f"{item} 最近一次作答有误。", en=f"The latest attempt on {item} was incorrect.")
+        if attempt["hints"]:
+            return dict(zh=f"{item} 在提示后答对。", en=f"{item} was answered correctly with hints.")
+    item = attempt["item"] if attempt is not None else relevant[-1]["item"]
+    return dict(zh=f"{item} 还缺无提示首答答对的记录。",
+                en=f"{item} has no recorded first-try correct answer without hints.")
+
+
 def next_lesson(units):
     for status in ("reteach", "consolidate", "untouched"):
         row = next((row for row in units if row["status"] == status), None)
@@ -185,7 +220,7 @@ def next_lesson(units):
             continue
         unit, variant = row["unit"], row["next_variant"]
         if status == "reteach":
-            item = next(ref["item"] for ref in row["evidence"] if ref.get("first_try") and ref["result"] == "wrong")
+            item = unresolved_first_error(row["evidence"])
             reason = dict(zh=f"补讲 {unit}。{item} 首答出错，还需要独立改对。",
                           en=f"Revisit {unit}. The first-try error on {item} still needs an independent correction.")
         elif status == "consolidate":
@@ -240,7 +275,7 @@ def render_progress(report, languages):
     def label(zh, en):
         return " / ".join(zh if lang == "zh" else en for lang in languages)
 
-    lines = []
+    lines = [report["label"]] if "label" in report else []
     for row in report["units"]:
         status = row["status"]
         heading = row["unit"] + " · " + label(f"{STATES[status]}（{status}）", status)
@@ -275,6 +310,7 @@ def record_command(args):
 
 def progress_command(workspace, as_json, lang):
     report = progress(workspace)
+    report["label"] = segment_label(workspace)
     if as_json:
         print(json_bytes(report).decode("utf-8"), end="")
     else:

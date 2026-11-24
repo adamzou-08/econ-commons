@@ -39,6 +39,25 @@ def run_backup(args):
     return 0
 
 
+def run_init(args):
+    continued = init(args.workspace, args.course, args.language, args.author_session,
+                     from_pack=args.from_pack, continue_from=args.continue_from)
+    if continued is None:
+        print(f"Created {args.workspace}; draft scope and lesson, then request both reviews.")
+        return 0
+
+    print(f"已创建这一段 / Created this segment · {args.workspace}")
+    print(f"课程 / Course · {continued['course']}")
+    print(f"语言 / Language · {continued['language']}")
+    print(f"带过来的讲法文件数 / Teaching files copied · {continued['teaching_files']}")
+    for source in continued["sources"]:
+        print(f"带过来的来源 / Copied source · {source['id']} · {source['file']}")
+    if continued["slides"]:
+        print("留在上一段的课件 / Slides kept in the previous segment · " + ", ".join(continued["slides"]))
+    print("接下来放这一段的课件，再定这一段学什么。 / Add the slides for this segment, then decide what to study.")
+    return 0
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -55,7 +74,9 @@ def main():
     route.add_argument("--from-pack", metavar="COURSE_ID",
                        help="导入现成课程包，可选的 id 见 next --json 的 packs / "
                             "Import a ready-made course pack; see packs in next --json for the ids")
-    create.add_argument("--language", default="zh")
+    route.add_argument("--continue-from", type=Path, metavar="WORKSPACE",
+                       help="沿用上一段的课程设置和讲法 / Use the previous segment’s course settings and teaching approach")
+    create.add_argument("--language")
     create.add_argument("--author-session", required=True)
     guide = sub.add_parser("next", help="查看接下来要做什么 / See the next step")
     guide.add_argument("workspace", type=Path, nargs="?")
@@ -123,8 +144,7 @@ def main():
         if args.action == "hook":
             return hook_command(args.event, args.client)
         if args.action == "init":
-            init(args.workspace, args.course, args.language, args.author_session, from_pack=args.from_pack)
-            print(f"Created {args.workspace}; draft scope and lesson, then request both reviews.")
+            return run_init(args)
         elif args.action == "demo":
             demo(args.workspace)
             print(f"Copied the original example to {args.workspace}; both reviews are pending.")

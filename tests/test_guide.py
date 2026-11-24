@@ -2,6 +2,7 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -60,7 +61,7 @@ class GuideTest(TemporaryTestCase):
     def test_json_contract_first_start(self):
         result = self.guide()
         required = {
-            "schema": 1, "workspace": None, "route": None, "pack": None,
+            "schema": 1, "workspace": None, "label": None, "route": None, "pack": None,
             "current": {"id": "start", "n": 0, "sub": None, "status": "current"},
             "steps": [{"id": step, "n": i, "status": "done" if i == 1 else "todo"}
                       for i, step in enumerate(STEPS, 1)],
@@ -104,12 +105,21 @@ class GuideTest(TemporaryTestCase):
         names = ["local/course B", "local/course's A"]
         for name in names:
             init(self.temp / name, "Elective", "en", "test-author")
+        path = self.temp / names[1] / "scope.json"
+        scope = json.loads(path.read_bytes())
+        scope.update(label="  P1.3 Quadratics ", previous="course B")
+        save(path, scope)
         (self.local / "not-a-course").mkdir()
         result = self.guide()
         self.assert_step(result, "route")
         self.assertIsNone(result["workspace"])
         self.assertIsNone(result["route"])
+        self.assertIsNone(result["label"])
         self.assertEqual(result["workspaces"], sorted(names))
+        self.assertEqual(result["workspace_details"], [
+            {"workspace": names[0], "label": "course B", "previous": None},
+            {"workspace": names[1], "label": "P1.3 Quadratics", "previous": "course B"},
+        ])
         for instruction, name in zip(result["commands"], sorted(names)):
             args = shlex.split(instruction)
             self.assertEqual(args[:3], [Path(sys.executable).as_posix(), "-m", "tutormax"])
@@ -241,6 +251,8 @@ class GuideTest(TemporaryTestCase):
         confirm_scope(ws)
         waiting = self.guide()
         self.assertNotIn("learning", waiting)
+        self.assertNotIn("carry_over", waiting)
+        self.assertEqual(waiting["label"], ws.name)
         self.run_cli("record", ws, "--unit", "U2", "--item", "Q2", "--kind", "self_report", "--note", "I understand.")
         self.assertEqual(self.guide(), waiting)
         self.fill_reviews(ws)
@@ -297,6 +309,7 @@ class GuideTest(TemporaryTestCase):
         self.fill_reviews(ws)
         self.assert_step(self.guide(), "teach")
         state = self.guide()
+        self.assertNotIn("next_segment", state)
         self.assertEqual([shlex.split(c)[3:] for c in state["commands"]],
                          [["pack", "local/probability"], ["backup", "local/probability"]])
         archive = Path(self.run_cli("pack", ws).strip())
@@ -389,3 +402,190 @@ class GuideTest(TemporaryTestCase):
         save(path, scope)
         confirm_scope(ws)
         self.assert_step(self.guide(), "lesson_review", "write_lesson")
+
+    def test_continued_pack_preserves_route_and_pack_metadata(self):
+        previous = self.local / "pack-01"
+        result = cli("init", previous, "--from-pack", "econ0010", "--author-session", "test-author")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        original = self.guide("local/pack-01")
+        self.assertEqual(original["route"], "pack:econ0010")
+        self.run_cli("init", "local/pack-02", "--continue-from", "local/pack-01", "--author-session", "test-author")
+        state = self.guide("local/pack-02")
+        self.assert_step(state, "materials")
+        self.assertNotIn("carry_over", state)
+        self.assertEqual(state["route"], original["route"])
+        self.assertEqual(state["pack"], original["pack"])
+        self.assertEqual((self.local / "pack-02/pack.json").read_bytes(), (previous / "pack.json").read_bytes())
+
+    def test_segment_labels_display_without_affecting_scope_or_review_rules(self):
+        ws = example(self.local)
+        name = "local/probability"
+        path = ws / "scope.json"
+        self.run_cli("confirm-scope", name)
+        self.fill_reviews(ws)
+        for value, expected in (
+            ("  P1.3 Quadratics \n", "P1.3 Quadratics"),
+            ("x" * 120, "x" * 120),
+            (42, ws.name),
+            ("", ws.name),
+            ("\n \t", ws.name),
+            ("first\nsecond", ws.name),
+            ("first\u2028second", ws.name),
+            ("x" * 121, ws.name),
+        ):
+            with self.subTest(value=value):
+                scope = json.loads(path.read_bytes())
+                scope["label"] = value
+                save(path, scope)
+                state = self.guide(name)
+                self.assert_step(state, "lesson_review", "request_reviews", stale=True)
+                self.assertEqual(state["changed"], ["scope.json"])
+                self.assertEqual(state["label"], expected)
+                self.assertEqual(json.loads(self.run_cli("progress", name, "--json"))["label"], expected)
+                for lang, prefix in (("zh", "当前 · "), ("en", "Now · ")):
+                    self.assertTrue(self.run_cli("next", name, "--lang", lang).startswith(prefix + expected + " · "))
+                    self.assertEqual(self.run_cli("progress", name, "--lang", lang).splitlines()[0], expected)
+                before = path.read_bytes()
+                self.run_cli("confirm-scope", name)
+                self.assertEqual(path.read_bytes(), before)
+                self.fill_reviews(ws)
+                self.assertIn("PASS", self.run_cli("check", name))
+                self.run_cli("pack", name)
+
+    def test_scope_carry_over_follows_unit_order_and_current_progress(self):
+        previous = example(self.local)
+        path = previous / "scope.json"
+        scope = json.loads(path.read_bytes())
+        scope["label"] = "  P1.3 Quadratics "
+        save(path, scope)
+        (previous / "TEACHER.md").write_bytes(
+            b"## U2    Completing the square  \r\n## U1\n### Subheading\n## U3 Another unit\n## U4 Last unit\n")
+        (previous / "PRACTICE.md").write_bytes(b"## Q1 Prompt\n## Q2 Prompt\n## Q3 Prompt\n")
+
+        def attempt(unit, item, result, *options):
+            self.run_cli("record", "local/probability", "--unit", unit, "--item", item, "--kind", "attempt",
+                         "--note", "Synthetic answer", "--result", result, *options)
+
+        attempt("U2", "U2-v1", "partial", "--first-try")
+        attempt("U1", "Q3", "wrong", "--first-try")
+        attempt("U1", "Q3", "correct", "--hints", "1")
+        attempt("U3", "Q2", "correct", "--first-try")
+        self.run_cli("record", "local/probability", "--unit", "U4", "--item", "Q1",
+                     "--kind", "hint", "--note", "No attempt yet")
+        new = "local/algebra-02"
+        self.run_cli("init", new, "--continue-from", "local/probability", "--author-session", "test-author")
+        state = self.guide(new)
+        self.assert_step(state, "scope")
+        carry = state["carry_over"]
+        self.assertTrue(carry["available"])
+        self.assertEqual((carry["previous"], carry["label"], carry["untouched"]), ("probability", "P1.3 Quadratics", ["U4"]))
+        self.assertEqual([(row["unit"], row["title"], row["status"]) for row in carry["units"]],
+                         [("U2", "Completing the square", "consolidate"), ("U1", "", "reteach")])
+        for row, item in zip(carry["units"], ("U2-v1", "Q3")):
+            for lang in ("zh", "en"):
+                self.assertIn(item, row["reason"][lang])
+        for lang in ("zh", "en"):
+            summary = carry["summary"][lang]
+            for fragment in ("P1.3 Quadratics", "U2", "U1", "U4"):
+                self.assertIn(fragment, summary)
+            self.assertNotIn("U3", summary)
+            self.assertEqual(self.run_cli("next", new, "--lang", lang).splitlines()[-2], summary)
+
+        path = self.temp / new / "scope.json"
+        scope = json.loads(path.read_bytes())
+        source = scope["sources"][0]
+        scope["targets"] = [dict(id="T1", label="A goal", refs=[dict(source=source["id"], at="1")])]
+        save(path, scope)
+        self.run_cli("confirm-scope", new)
+        state = self.guide(new)
+        self.assert_step(state, "lesson_review", "write_lesson")
+        self.assertNotIn("carry_over", state)
+        (self.temp / new / "inputs" / source["file"]).write_bytes(b"Revised outline.\n")
+        stale = self.guide(new)
+        self.assert_step(stale, "scope", stale=True)
+        self.assertEqual(stale["carry_over"], carry)
+
+        attempt("U2", "U2-v2", "correct", "--first-try")
+        attempt("U1", "Q3", "correct")
+        attempt("U1", "U1-v1", "correct", "--first-try")
+        attempt("U4", "U4-v1", "correct", "--first-try")
+        mastered = self.guide(new)["carry_over"]
+        self.assertTrue(mastered["available"])
+        self.assertEqual((mastered["units"], mastered["untouched"]), ([], []))
+        self.assertIn("都已掌握", mastered["summary"]["zh"])
+        self.assertIn("All units", mastered["summary"]["en"])
+
+    def test_scope_carry_over_is_optional_when_the_previous_segment_is_unreadable(self):
+        previous = example(self.local)
+        new = "local/algebra-02"
+        self.run_cli("init", new, "--continue-from", "local/probability", "--author-session", "test-author")
+
+        def assert_unavailable():
+            state = self.guide(new)
+            self.assert_step(state, "scope")
+            carry = state["carry_over"]
+            self.assertFalse(carry["available"])
+            self.assertEqual((carry["units"], carry["untouched"]), ([], []))
+            self.assertIn("可以跳过", carry["summary"]["zh"])
+            self.assertIn("skip", carry["summary"]["en"])
+
+        teacher = previous / "TEACHER.md"
+        for data in (b"\xff", b"No unit headings", b"## U1 First\n## U1 Duplicate\n"):
+            with self.subTest(data=data):
+                teacher.write_bytes(data)
+                assert_unavailable()
+        shutil.rmtree(previous)
+        assert_unavailable()
+        path = self.temp / new / "scope.json"
+        scope = json.loads(path.read_bytes())
+        for value in ("../escape", "sub\\dir", "C:drive", ".", "..", "\x00", [], 3, None, "algebra-02"):
+            with self.subTest(previous=value):
+                scope["previous"] = value
+                save(path, scope)
+                assert_unavailable()
+
+    def test_scope_carry_over_does_not_follow_a_previous_workspace_symlink(self):
+        prior = example(self.local)
+        new = "local/algebra-02"
+        self.run_cli("init", new, "--continue-from", "local/probability", "--author-session", "test-author")
+        renamed = prior.rename(self.local / "renamed")
+        try:
+            prior.symlink_to(renamed, target_is_directory=True)
+        except OSError:
+            self.skipTest("Creating directory symlinks is unavailable")
+        state = self.guide(new)
+        self.assert_step(state, "scope")
+        self.assertFalse(state["carry_over"]["available"])
+
+    def test_exported_segment_suggests_and_runs_the_next_sibling_command(self):
+        old = example(self.local)
+        path = old / "scope.json"
+        scope = json.loads(path.read_bytes())
+        scope["author_session"] = "-author's id"
+        save(path, scope)
+        confirm_scope(old)
+        self.fill_reviews(old)
+        self.assertNotIn("next_segment", self.guide("local/probability"))
+        self.run_cli("pack", old)
+
+        for name, following in (("probability", "probability-2"), ("w7-9", "w7-10"), ("algebra's topic-01", "algebra's topic-02")):
+            if old.name != name:
+                old = old.rename(self.local / name)
+            state = self.guide(f"local/{name}")
+            self.assert_step(state, "teach", exported=True)
+            self.assertEqual(state["next_segment"]["workspace"], f"local/{following}")
+
+        (self.local / "algebra's topic-02").mkdir()
+        (self.local / "algebra's topic-03").write_bytes(b"Occupied filename\n")
+        name = "local/algebra's topic-01"
+        state = self.guide(name)
+        self.assertEqual([shlex.split(item)[3:] for item in state["commands"]], [["pack", name], ["backup", name]])
+        suggestion = state["next_segment"]
+        self.assertEqual(suggestion["workspace"], "local/algebra's topic-04")
+        text = self.run_cli("next", name, "--lang", "en").splitlines()
+        self.assertEqual(text[-3:-1], [suggestion["message"]["en"], suggestion["command"]])
+        result = subprocess.run(shlex.split(suggestion["command"]), cwd=self.temp, encoding="utf-8", capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        scope = json.loads((self.temp / suggestion["workspace"] / "scope.json").read_bytes())
+        self.assertEqual((scope["previous"], scope["author_session"]), ("algebra's topic-01", "-author's id"))
+        self.assert_step(self.guide(suggestion["workspace"]), "scope")

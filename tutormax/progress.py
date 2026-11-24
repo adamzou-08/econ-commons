@@ -3,17 +3,16 @@ import json
 import zlib
 from zipfile import BadZipFile, ZipFile
 
+from . import learner
 from .portable import digest, json_bytes, local_file
 from .review import ROLES, request_output, review_path, verify
-from .workspace import DOCUMENTS, confirmation_inputs, demand, lesson, nonempty
+from .workspace import (
+    DOCUMENTS, confirmation_inputs, demand, lesson, nonempty, optional_metadata, segment_label, valid_segment_name,
+)
 
 
 def preferences(workspace):
-    try:
-        data = json.loads(local_file(workspace, "progress.json").read_bytes())
-    except (OSError, ValueError, RecursionError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return optional_metadata(workspace, "progress.json")
 
 
 def workspaces(root):
@@ -22,6 +21,50 @@ def workspaces(root):
         return []
     return sorted(path for path in local.iterdir() if not path.is_symlink()
                   and not (path / "scope.json").is_symlink() and (path / "scope.json").is_file())
+
+
+def carry_over(workspace, name):
+    name = name if valid_segment_name(name) else None
+    result = dict(previous=name, label=name, available=False, units=[], untouched=[],
+                  summary=dict(zh="读不到上一段的学习记录，可以跳过这条提醒。",
+                               en="The previous segment’s learning record is unavailable. You can skip this reminder."))
+    if name is None:
+        return result
+    previous = workspace.parent / name
+    try:
+        if previous.is_symlink() or not previous.is_dir() or previous.samefile(workspace):
+            return result
+        result["label"] = segment_label(previous)
+        headings = learner.lesson_headings(previous)
+        titles = headings["TEACHER.md"]
+        if not titles:
+            return result
+        report = learner.progress(previous, headings)
+    except (ValueError, OSError):
+        return result
+
+    units = [dict(unit=row["unit"], title=titles[row["unit"]], status=row["status"], reason=learner.carry_reason(row))
+             for row in report["units"] if row["status"] in ("reteach", "consolidate")]
+    untouched = [row["unit"] for row in report["units"] if row["status"] == "untouched"]
+    label = " ".join(result["label"].splitlines())
+    result.update(available=True, units=units, untouched=untouched, summary=carry_summary(label, units, untouched))
+    return result
+
+
+def carry_summary(label, units, untouched):
+    zh, en = [], []
+    for ids, zh_action, en_action in (
+        ([row["unit"] for row in units if row["status"] == "reteach"], "需要补讲", "to revisit"),
+        ([row["unit"] for row in units if row["status"] == "consolidate"], "需要巩固", "to consolidate"),
+        (untouched, "还没做过题", "without an attempt"),
+    ):
+        if ids:
+            names = ", ".join(ids)
+            zh.append(f"{len(ids)} 个单元{zh_action}（{names}）")
+            en.append(f"{len(ids)} {'unit' if len(ids) == 1 else 'units'} {en_action} ({names})")
+    if not zh:
+        return dict(zh=f"上一段 {label} 的单元都已掌握。", en=f"All units in the previous segment ({label}) are mastered.")
+    return dict(zh=f"上一段 {label} 还有 {'，'.join(zh)}。", en=f"The previous segment ({label}) has {', '.join(en)}.")
 
 
 def pack_info(workspace):
