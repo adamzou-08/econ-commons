@@ -9,7 +9,7 @@ from pathlib import Path
 from .doctor import missing_reviews
 from .guide import TITLES, next_step
 from .sync import ROOT
-from .workspace import demand
+from .workspace import demand, optional_metadata
 
 
 SHELL_SEPARATORS = ";&|()\n"
@@ -65,12 +65,16 @@ def startup_summary(cwd, client=None):
     if current["id"] == "start":
         return '第一次使用：对我说「开始 Max」。 / First time? Say "Start Max".'
     title, n = TITLES[current["id"]], current["n"]
-    summary = (f'对我说「继续」。上次停在：第 {n} 步 {title["zh"]}。 / '
-               f'Say "Continue". Last stop: step {n} {title["en"]}.')
+    name = guide["workspace"]
+    label = guide["label"]
+    # The guide uses the directory name as a fallback when no label was set.
+    saved_label = optional_metadata(cwd / name, "scope.json").get("label") if name else None
+    prefix = f"{label} " if isinstance(saved_label, str) and saved_label.strip() == label else ""
+    summary = (f'对我说「继续」。上次停在：{prefix}第 {n} 步 {title["zh"]}。 / '
+               f'Say "Continue". Last stop: {prefix}step {n} {title["en"]}.')
     if guide.get("workspaces"):
         names = ", ".join(guide["workspaces"])
         return f"{summary}\n请选择课程 / Choose a course · {names}"
-    name = guide["workspace"]
     missing = missing_reviews(cwd / name)
     details = " 缺少 / missing " + ", ".join(missing) if missing else ""
     return f"{summary}\n{name}{details}"
