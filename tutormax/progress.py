@@ -93,7 +93,8 @@ def export_manifests(workspace, snapshots):
             continue
         try:
             with ZipFile(path) as archive:
-                if sorted(archive.namelist()) != sorted(members | {"manifest.json"}):
+                names = set(archive.namelist())
+                if not members | {"manifest.json"} <= names:
                     continue
                 manifest = json.loads(archive.read("manifest.json"))
                 if not isinstance(manifest, dict) or not nonempty(manifest.get("snapshot")):
@@ -101,8 +102,10 @@ def export_manifests(workspace, snapshots):
                 if manifest["snapshot"] not in snapshots:
                     continue
                 hashes = manifest.get("sha256")
-                if not (manifest.get("schema") == 1 and isinstance(hashes, dict) and hashes.keys() == members
-                        and all(digest(archive.read(name)) == hashes[name] for name in members)):
+                # Newer packs add chat files and media; every member must still match the manifest.
+                if not (manifest.get("schema") == 1 and isinstance(hashes, dict) and members <= hashes.keys()
+                        and hashes.keys() == names - {"manifest.json"}
+                        and all(digest(archive.read(name)) == hashes[name] for name in hashes)):
                     continue
         except (BadZipFile, EOFError, OSError, ValueError, RuntimeError, zlib.error):
             continue

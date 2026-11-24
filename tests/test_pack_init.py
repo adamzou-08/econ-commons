@@ -38,7 +38,7 @@ class PackInitTest(TemporaryTestCase):
                         elif name.startswith(("07_", "08_", "09_公式表_", "10_章节笔记/")):
                             expected[f"inputs/references/{name}"] = archive.read(member)
                 copied = {p.relative_to(workspace).as_posix(): p.read_bytes() for folder in ("inputs", "pedagogy")
-                          for p in (workspace / folder).rglob("*") if p.is_file()}
+                          for p in (workspace / folder).rglob("*") if p.is_file() and p.name != "README.md"}
                 style = copied.pop("pedagogy/TEACHING_SKILL.md")
                 self.assertEqual(style, copied["pedagogy/11_TEACHING_SKILL.md"])
                 self.assertEqual(copied, expected)

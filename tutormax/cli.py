@@ -10,6 +10,7 @@ from .doctor import doctor_command
 from .guide import next_command
 from .hooks import hook_command
 from .ingest import ingest_command
+from .materials import materials_command
 from .learner import progress_command, record_command
 from .pack import pack
 from .pedagogy import pedagogy_command
@@ -18,6 +19,7 @@ from .migrate import legacy_pack, migrate
 from .review import ROLES, request_output, verify
 from .sync import ROOT, sync_command
 from .tools import animate_command, sym_check_command, tools_command
+from .supplements import supplement_command
 from .trace import trace_command
 from .workspace import confirm_scope, demo, lesson
 
@@ -100,6 +102,22 @@ def main():
     progress.add_argument("workspace", type=Path)
     progress.add_argument("--json", action="store_true")
     progress.add_argument("--lang", choices=("zh", "en"))
+    stuff = sub.add_parser("materials", help="登记 inputs/ 里的资料 / Register files in inputs/")
+    stuff.add_argument("workspace", type=Path, metavar="COURSE")
+    stuff.add_argument("--scan", action="store_true", required=True, help="扫描三个资料文件夹 / Scan the three folders")
+    stuff.add_argument("--json", action="store_true")
+    stuff.add_argument("--lang", choices=("zh", "en"))
+    extra = sub.add_parser("supplement", help="登记公开课补充链接 / Register public course links")
+    extra.add_argument("workspace", type=Path, metavar="COURSE")
+    extra_ops = extra.add_subparsers(dest="op", required=True)
+    added = extra_ops.add_parser("add")
+    added.add_argument("--title", required=True)
+    added.add_argument("--url", required=True)
+    added.add_argument("--license")
+    added.add_argument("--note")
+    extra_ops.add_parser("list")
+    removed = extra_ops.add_parser("remove")
+    removed.add_argument("id")
     take = sub.add_parser("ingest", help="导入课后标注 / Import labels for a chat lesson")
     take.add_argument("workspace", type=Path, metavar="COURSE")
     take.add_argument("labels", type=Path, metavar="LABELS_JSON")
@@ -203,6 +221,10 @@ def main():
             return record_command(args, selected)
         if args.action == "progress":
             return progress_command(selected, args.json, args.lang)
+        if args.action == "materials":
+            return materials_command(args.workspace, args.json, args.lang)
+        if args.action == "supplement":
+            return supplement_command(args)
         if args.action == "ingest":
             return ingest_command(args.workspace, args.labels, args.pack, args.json, args.lang)
         if args.action == "trace":

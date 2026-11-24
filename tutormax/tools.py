@@ -4,6 +4,7 @@ import os
 import stat
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .course import demand, edit_course, read_course
@@ -14,11 +15,15 @@ from .portable import is_link, json_bytes, local_file
 DESCRIPTIONS = {
     "sympy": dict(zh="核对代数和微积分的结果。", en="Check algebra and calculus results."),
     "manim": dict(zh="把教案里的「看见」块做成短动画。", en="Turn the visual part of a lesson into a short animation."),
+    "mathematica": dict(zh="做符号和数值计算、画函数图。", en="Symbolic and numerical maths, and function plots."),
 }
+WOLFRAM = ("wolframscript", "WolframKernel", "MathKernel")
 
 
 def availability():
-    return dict(sympy=available_module("sympy"), manim=bool(manim_launcher()))
+    import shutil
+    return dict(sympy=available_module("sympy"), manim=bool(manim_launcher()),
+                mathematica=any(shutil.which(name) for name in WOLFRAM))
 
 
 def install_command(name, windows=False):
@@ -27,6 +32,10 @@ def install_command(name, windows=False):
 
 
 def install_steps(name):
+    if name == "mathematica":
+        text = dict(zh="需要学校或个人的 Mathematica / Wolfram Engine 授权：按 Wolfram 官网的说明安装，再运行 `wolframscript -activate` 登录激活（账号密码由你自己输入）。",
+                    en="Needs a Mathematica or Wolfram Engine licence from your school or yourself: install it from the Wolfram website, then run `wolframscript -activate` (you type your own account details).")
+        return [text]
     unix = f"macOS / Linux · {install_command(name)}"
     windows = f"Windows · {install_command(name, windows=True)}"
     steps = [dict(zh=unix, en=unix), dict(zh=windows, en=windows)]
@@ -65,6 +74,9 @@ def tool_summary(settings):
     hints = {}
     for name in choices:
         if not present[name]:
+            if name == "mathematica":
+                hints[name] = install_steps(name)[0]
+                continue
             command = install_command(name, windows=os.name == "nt")
             hints[name] = dict(zh=f"还未安装 {name}，请运行 `{command}`。",
                                en=f"Install {name} by running `{command}`.")
@@ -75,16 +87,27 @@ def tool_summary(settings):
 
 def record_choices(workspace, choose):
     demand(workspace is not None, "请用 --workspace 指定工作区。 / Give the workspace with --workspace.")
-    choices = sorted({name.strip() for name in choose.split(",")}) if choose is not None else []
+    names = sorted({name.strip() for name in choose.split(",")}) if choose is not None else []
+    for name in names:
+        demand(name, "工具名 '' 无效，请填写 sympy、manim、mathematica 或 other:名称。 / Unknown tool ''. "
+                     "Use sympy, manim, mathematica or other:NAME.")
+    choices = [name for name in names if not name.startswith("other:")]
+    other = sorted({name[6:].strip().strip('"') for name in names if name.startswith("other:")})
     for name in choices:
-        demand(name in DESCRIPTIONS,
-               f"工具名 {name!r} 无效，请填写 sympy 或 manim。 / Unknown tool {name!r}. Use sympy or manim.")
+        demand(name in DESCRIPTIONS, f"工具名 {name!r} 无效，请填写 sympy、manim、mathematica 或 other:名称。 / "
+                                     f"Unknown tool {name!r}. Use sympy, manim, mathematica or other:NAME.")
+    for name in other:
+        demand(name and len(name) <= 60 and "\n" not in name,
+               "其他工具的名称请写 1–60 字。 / Name another tool in 1-60 characters.")
+    present = availability()
     with edit_course(workspace) as course:
         tools = course.setdefault("tools", {})
         tools["choices"] = choices
-        tools.setdefault("other", [])
+        tools["other"] = other
+        tools["available"] = {name: present[name] for name in choices}
+        tools["checked_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         course["setup"]["tools"] = "done"
-    return choices
+    return choices + [f"other:{name}" for name in other]
 
 
 def tools_command(args):

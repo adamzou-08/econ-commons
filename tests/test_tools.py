@@ -39,7 +39,7 @@ class ToolsTest(TemporaryTestCase):
 
     def test_list_with_command_or_module_available(self):
         self.find_spec.side_effect = lambda name: object() if name == "sympy" else None
-        self.which.side_effect = lambda name: "manim-on-path" if name == "manim" else None
+        self.which.side_effect = lambda name: name + "-on-path" if name in ("manim", "wolframscript") else None
         result = run_command("tools", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
@@ -48,8 +48,12 @@ class ToolsTest(TemporaryTestCase):
         self.assertIsNone(report["workspace"])
         self.assertIsNone(report["choices"])
         self.assertIsNone(report["error"])
-        self.assertEqual(set(report["tools"]), {"sympy", "manim"})
-        for name, tool in report["tools"].items():
+        self.assertEqual(set(report["tools"]), {"sympy", "manim", "mathematica"})
+        mathematica = report["tools"]["mathematica"]
+        self.assertIs(mathematica["available"], True)
+        self.assertIn("wolframscript -activate", mathematica["install"][0]["en"])
+        for name in ("sympy", "manim"):
+            tool = report["tools"][name]
             self.assertEqual(set(tool), {"available", "description", "install"})
             self.assertIs(tool["available"], True)
             for lang in ("zh", "en"):
@@ -90,7 +94,10 @@ class ToolsTest(TemporaryTestCase):
         self.assertEqual(report["choices"], choices)
         self.assertFalse(report["tools"]["manim"]["available"])
         self.assertFalse(report["tools"]["sympy"]["available"])
-        self.assertEqual(json.loads(self.progress.read_bytes()), dict(initial, tools={"choices": choices, "other": []}, setup={"tools": "done"}))
+        saved = json.loads(self.progress.read_bytes())
+        self.assertEqual(saved["tools"].pop("available"), {"manim": False, "sympy": False})
+        self.assertTrue(saved["tools"].pop("checked_at"))
+        self.assertEqual(saved, dict(initial, tools={"choices": choices, "other": []}, setup={"tools": "done"}))
 
         result = run_command("tools", "--workspace", self.workspace, "--choose", "manim")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -101,7 +108,10 @@ class ToolsTest(TemporaryTestCase):
         result = run_command("tools", "--workspace", self.workspace, "--none", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["choices"], [])
-        self.assertEqual(json.loads(self.progress.read_bytes()), dict(initial, tools={"choices": [], "other": []}, setup={"tools": "done"}))
+        saved = json.loads(self.progress.read_bytes())
+        self.assertEqual(saved["tools"].pop("available"), {})
+        saved["tools"].pop("checked_at")
+        self.assertEqual(saved, dict(initial, tools={"choices": [], "other": []}, setup={"tools": "done"}))
         listing = run_command("tools", "--workspace", self.workspace, "--json")
         self.assertEqual(json.loads(listing.stdout), json.loads(result.stdout))
 
@@ -209,14 +219,14 @@ class ToolsTest(TemporaryTestCase):
             tools = enabled["tools"]
             self.assertEqual(tools, waiting["tools"])
             self.assertEqual(tools["choices"], ["manim", "sympy"])
-            self.assertEqual(tools["available"], {"sympy": True, "manim": False})
+            self.assertEqual(tools["available"], {"sympy": True, "manim": False, "mathematica": False})
             self.assertEqual(set(tools["install_hints"]), {"manim"})
             self.assertEqual(set(tools["install_hints"]["manim"]), {"zh", "en"})
             for text in tools["install_hints"]["manim"].values():
                 self.assertIn("-m pip install --user manim", text)
             self.assertEqual(run_command("tools", "--workspace", workspace, "--none").returncode, 0)
             disabled = json.loads(run_command("next", workspace, "--json").stdout)
-            self.assertEqual(disabled.pop("tools"), dict(choices=[], available={"sympy": True, "manim": False}))
+            self.assertEqual(disabled.pop("tools"), dict(choices=[], available={"sympy": True, "manim": False, "mathematica": False}))
             self.assertEqual(disabled, {key: value for key, value in enabled.items() if key != "tools"})
 
 

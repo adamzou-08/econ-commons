@@ -1,4 +1,5 @@
 """Export a reviewed Max lesson as a deterministic ZIP."""
+from .chatpack import chat_files
 from .course import select_pack
 from .portable import digest, json_bytes, local_path, write_atomic, zip_bytes
 from .review import verify
@@ -17,6 +18,8 @@ def pack(workspace, pack_id=None):
         lines.append(f"- {label} — {', '.join(item['units'] + item['questions'])}")
     members = dict(bundle["contents"])
     members["COVERAGE.md"] = ("\n".join(lines) + "\n").encode()
+    # Teaching in a ChatGPT / Claude chat: start prompt, report format, teaching style, media. Never inputs/ or learner/.
+    members.update(chat_files(selected.home, selected.path, bundle["scope"].get("language")))
     members["manifest.json"] = json_bytes({"schema": 1, "snapshot": bundle["snapshot"], "basis": bundle["basis"],
                                           "sha256": {name: digest(data) for name, data in members.items()}})
     data = zip_bytes(members)

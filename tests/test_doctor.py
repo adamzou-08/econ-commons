@@ -116,7 +116,7 @@ class DoctorTest(TemporaryTestCase):
         self.assertIsInstance(data["ok"], bool)
         self.assertEqual(result.returncode, int(not data["ok"]))
         self.assertEqual([row["id"] for row in data["checks"]],
-                         ["python", "git", "repository", "ai_tools", "sync", "manim", "sympy", "wolframscript"])
+                         ["python", "git", "repository", "ai_tools", "sync", "local", "manim", "sympy", "wolframscript"])
         for check in data["checks"]:
             self.assertEqual(set(check), {"id", "status", "required", "message"})
             self.assertIn(check["status"], {"pass", "fail", "skip"})

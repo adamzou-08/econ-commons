@@ -156,6 +156,14 @@ def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
         add("sync", False, "在仓库根目录同步配置。macOS 运行 `python3 -m tutormax sync`。Windows 运行 `py -3 -m tutormax sync`。",
             "Sync the files from the repository root. On macOS run `python3 -m tutormax sync`. On Windows run `py -3 -m tutormax sync`.")
 
+    local = root / "local"
+    target = local if local.is_dir() else root
+    if not local.is_symlink() and os.access(target, os.W_OK | os.X_OK):
+        add("local", True, "可以在 local/ 里保存课程。", "Courses can be saved in local/.")
+    else:
+        add("local", False, "local/ 不可写：把仓库放在自己的用户文件夹里（例如「文稿」），不要放在只读位置。",
+            "local/ is not writable. Keep the repository in your own user folder (for example Documents), not a read-only place.")
+
     optional_tools = {
         "manim": bool(manim_launcher()),
         "sympy": available_module("sympy"),
@@ -205,4 +213,10 @@ def doctor_command(root, workspace, as_json, lang):
             marks["skip"] = "\x1b[33m–\x1b[0m"
         for check in report["checks"]:
             print(marks[check["status"]], check["message"])
+        zh = lang != "en"
+        if report["ok"]:
+            print("环境好了。下一步对 AI 说「开始 Max」，或者「继续」。" if zh else
+                  'Setup is ready. Next, tell the AI "Start Max" or "Continue".')
+        else:
+            print("先按上面标 ✗ 的说明修好，再运行一次 doctor。" if zh else "Fix the items marked ✗, then run doctor again.")
     return int(not report["ok"])

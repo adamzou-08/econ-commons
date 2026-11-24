@@ -202,7 +202,9 @@ def init(home, course, author, *, from_pack=None):
         files[STYLE] = files[IMPORTED_STYLE]
         data["pedagogy_confirmed"] = confirmation(files[STYLE])
         data["setup"]["style"] = "done"
-    files.update({"course.json": json_bytes(data), ".gitignore": b"*\n"})
+    from .materials import readme_files  # materials imports this module
+
+    files.update({"course.json": json_bytes(data), ".gitignore": b"*\n", **readme_files()})
     create_directory(home, files, DIRECTORIES)
 
 

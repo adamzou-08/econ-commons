@@ -18,7 +18,7 @@ class PackTest(TemporaryTestCase):
         path = pack(select_pack(ws))
         self.assertEqual(path, pack(select_pack(ws)))
         with ZipFile(path) as archive:
-            self.assertEqual(set(archive.namelist()), {"TEACHER.md","PRACTICE.md","ANSWERS.md","COVERAGE.md","manifest.json"})
+            self.assertEqual(set(archive.namelist()) - {"TEACHING_SKILL.md"}, {"TEACHER.md", "PRACTICE.md", "ANSWERS.md", "COVERAGE.md", "manifest.json", "START.md", "REPORT_FORMAT.md"})
             manifest = json.loads(archive.read("manifest.json"))
             self.assertEqual(manifest["basis"], "syllabus+slides")
             for name, checksum in manifest["sha256"].items():

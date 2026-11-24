@@ -9,6 +9,7 @@ from .workspace import demand
 
 
 ROOT = Path(__file__).resolve().parents[1]
+AGENTS = (*ROLES, "animator")  # reviewers are read-only; the animator writes media
 SKILLS = ("max-start", "max-continue", "max-review", "max-pedagogy")
 
 
@@ -19,20 +20,21 @@ def role_source(root, role):
     demand(text.startswith("---\n") and divider and body.strip(), f"Invalid role source: {path}")
     fields = dict(line.split(":", 1) for line in header.splitlines())
     fields = {key: value.strip() for key, value in fields.items()}
-    demand(fields.get("name") == role and fields.get("description") and fields.get("read_only") == "true",
-           f"{path} needs name, description and read_only: true")
-    return fields["description"], body
+    demand(fields.get("name") == role and fields.get("description") and fields.get("read_only") in ("true", "false"),
+           f"{path} needs name, description and read_only: true or false")
+    demand(fields["read_only"] == "true" or role not in ROLES, f"{path}: reviewers must stay read-only")
+    return fields["description"], body, fields["read_only"] == "true"
 
 
 def quoted(text):
     return json.dumps(text, ensure_ascii=False).replace("\x7f", r"\u007f")
 
 
-def codex_role(role, description, body):
+def codex_role(role, description, body, read_only=True):
     # TOML basic strings share JSON escapes. Keep the Markdown line breaks readable.
     escaped = "\n".join(quoted(line)[1:-1] for line in body.removeprefix("\n").split("\n"))
     return (f'name = {quoted(role)}\ndescription = {quoted(description)}\n'
-            f'sandbox_mode = "read-only"\ndeveloper_instructions = """\n{escaped}"""\n')
+            f'sandbox_mode = "{"read-only" if read_only else "workspace-write"}"\ndeveloper_instructions = """\n{escaped}"""\n')
 
 
 def hook_configs(root):
@@ -74,12 +76,13 @@ def config_bytes(path, hooks):
 
 def generated_files(root):
     files = {}
-    for role in ROLES:
-        description, body = role_source(root, role)
+    for role in AGENTS:
+        description, body, read_only = role_source(root, role)
+        tools = "Read, Glob, Grep" if read_only else "Read, Glob, Grep, Write, Edit, Bash"
         claude = (f"---\nname: {role}\ndescription: {quoted(description)}\n"
-                  f"tools: Read, Glob, Grep\nmodel: inherit\n---\n{body}")
+                  f"tools: {tools}\nmodel: inherit\n---\n{body}")
         files[Path(f".claude/agents/{role}.md")] = claude.encode("utf-8")
-        files[Path(f".codex/agents/{role}.toml")] = codex_role(role, description, body).encode("utf-8")
+        files[Path(f".codex/agents/{role}.toml")] = codex_role(role, description, body, read_only).encode("utf-8")
     for name in SKILLS:
         skill = f"skills/{name}/SKILL.md"
         content = local_file(root, f"tutormax/{skill}").read_bytes()
