@@ -12,4 +12,4 @@
 | [T-07](T-07.md) | 引导引擎：`next`、`confirm-scope`、首次 / 续做提示（astra） | T-05 | ✅ 已合并 |
 | [T-08](T-08.md) | Pro 正式版：版本闸门、网站预构建 ZIP、对接检查（sol） | T-02 | ✅ 已合并 |
 | [T-09](T-09.md) | 学习证据记录：用学生的独立作答决定下一节（astra） | T-07 | ✅ 已合并 |
-| [T-10](T-10.md) | 一段接一段：`init --continue-from`、`label`、上一段遗留单元 `carry_over`（sol） | T-09 | 🔧 进行中 |
+| [T-10](T-10.md) | 一段接一段：`init --continue-from`、`label`、上一段遗留单元 `carry_over`（sol） | T-09 | ✅ 已合并 |

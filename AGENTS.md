@@ -7,7 +7,7 @@ Max 是 ECON Commons 的本地课程助手。它带学习者走完这些步骤�
 | 学习者说 | 使用 |
 | --- | --- |
 | 「开始 Max」「Start Max」「用 Max 为我的课建工作区」，或第一次来、还没有课程工作区 | skill `max-start`（`.agents/skills/max-start/SKILL.md`） |
-| 「继续」「Continue」「接着上次」 | skill `max-continue`（`.agents/skills/max-continue/SKILL.md`） |
+| 「继续」「Continue」「接着上次」「开新的一段」 | skill `max-continue`（`.agents/skills/max-continue/SKILL.md`） |
 | 要审查、核对、检查、导出 | skill `max-review`（`.agents/skills/max-review/SKILL.md`） |
 
 - 学习者还没开口就问你能做什么时，用一句话介绍 Max，然后请他说「开始 Max」。
