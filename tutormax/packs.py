@@ -1,7 +1,21 @@
 """Read the shared Pro inventory and prepare a local Max course import."""
+import json
 from datetime import datetime, timezone
 
 from .portable import digest, json_bytes, local_file
+
+
+def catalogue(root):
+    """List the ready-made course packs in this checkout; an empty list when there are none."""
+    try:
+        courses = json.loads(local_file(root, "pro/catalogue.json").read_bytes())
+    except (OSError, ValueError):
+        return []
+    if not isinstance(courses, dict):
+        return []
+    return [{"id": key, "code": row["code"], "title": row["title"]}
+            for key, row in sorted(courses.items())
+            if isinstance(row, dict) and all(isinstance(row.get(field), str) for field in ("code", "title"))]
 
 
 def load_pack(root, pack_id):

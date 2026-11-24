@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .doctor import diagnose
 from .learner import suggestion_line, teach_summary
+from .packs import catalogue
 from .portable import json_bytes
 from .progress import current_export, pack_info, preferences, review_issues, scope_changes, workspaces
 from .workspace import DOCUMENTS, KINDS, PRIMARY, confirmation_inputs, lesson_documents, nonempty, read_scope, scope_inputs
@@ -71,6 +72,7 @@ def next_step(root, cwd, workspace=None, running_in=None):
         except (ValueError, OSError):
             pass  # An unreadable pack needs attention at the route step.
 
+    packs = catalogue(root)
     diagnosis = diagnose(root, cwd, running_in=running_in)
     environment = []
     setup_commands = []
@@ -96,7 +98,7 @@ def next_step(root, cwd, workspace=None, running_in=None):
                 row["status"] = "done"
         if exported:
             steps[-1]["status"] = "done"
-        result = dict(schema=1, workspace=name, route=route, pack=pack,
+        result = dict(schema=1, workspace=name, route=route, pack=pack, packs=packs,
                       current=dict(id=step, n=n, sub=sub, status=status), steps=steps,
                       you_do=you, ai_does=ai, missing=list(missing), changed=list(changed), commands=list(commands))
         if len(choices) > 1:
@@ -139,10 +141,10 @@ def next_step(root, cwd, workspace=None, running_in=None):
     targets = scope.get("targets")
     has_goals = isinstance(targets, list) and bool(targets)
     if pack and not kinds.intersection(PRIMARY):
-        return at("materials", words("把本周课件或课程大纲拖进 inputs 文件夹。",
-                                     "Drop this week’s slides or syllabus into the inputs folder."),
-                  words("我会登记文件，帮你列出这周的学习目标。", "I’ll register the file and list this week’s goals."),
-                  missing=[words("一份本周课件或课程大纲。", "A registered slide deck or syllabus.")],
+        return at("materials", words("把这一段的课件或课程大纲拖进 inputs 文件夹。",
+                                     "Drop the slides or syllabus for this segment into the inputs folder."),
+                  words("我会登记文件，帮你列出这一段的学习目标。", "I’ll register the file and list the goals for this segment."),
+                  missing=[words("一份这一段的课件或课程大纲。", "A registered slide deck or syllabus.")],
                   changed=scope_changes(workspace, scope), commands=again)
     if not pack and not kinds and not has_goals:
         return at("materials", words("给我一份材料，或告诉我你想学会什么。",

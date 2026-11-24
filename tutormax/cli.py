@@ -53,7 +53,8 @@ def main():
     route = create.add_mutually_exclusive_group(required=True)
     route.add_argument("--course")
     route.add_argument("--from-pack", metavar="COURSE_ID",
-                       help="导入课程包 / Import a course pack (econ0005 or econ0010)")
+                       help="导入现成课程包，可选的 id 见 next --json 的 packs / "
+                            "Import a ready-made course pack; see packs in next --json for the ids")
     create.add_argument("--language", default="zh")
     create.add_argument("--author-session", required=True)
     guide = sub.add_parser("next", help="查看接下来要做什么 / See the next step")

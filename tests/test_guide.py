@@ -74,6 +74,22 @@ class GuideTest(TemporaryTestCase):
         self.assertEqual(self.guide("local/unknown")["current"], result["current"])
         self.assertFalse(self.local.exists())
 
+    def test_packs_are_listed_from_the_catalogue_at_every_step(self):
+        self.assertEqual(self.guide()["packs"], [])
+        catalogue = self.temp / "pro/catalogue.json"
+        catalogue.parent.mkdir()
+        shutil.copyfile(ROOT / "pro/catalogue.json", catalogue)
+        courses = json.loads(catalogue.read_bytes())
+        expected = [{"id": key, "code": row["code"], "title": row["title"]} for key, row in sorted(courses.items())]
+        self.assertEqual([row["id"] for row in expected], ["econ0005", "econ0010"])
+        self.assertEqual(self.guide()["packs"], expected)
+        example(self.local)
+        self.assert_step(self.guide(), "scope", stale=True)
+        self.assertEqual(self.guide()["packs"], expected)
+        for data in (b"{", b"[]", b'{"x": {"code": 1}}'):
+            catalogue.write_bytes(data)
+            self.assertEqual(self.guide()["packs"], [])
+
     def test_environment_first_and_hook_client_forwarded(self):
         example(self.local)
         with patch.dict(os.environ, {"PATH": ""}):
