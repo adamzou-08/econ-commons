@@ -8,6 +8,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+from zipfile import ZipFile
 import tempfile
 from pathlib import Path
 
@@ -273,12 +274,106 @@ def two_segments(case):
     return "两包分别用英语和中文导出，第一包的作答和 ZIP 均可复核。 / Both packs exported with separate languages and records."
 
 
+LEGACY_FIXTURE = (
+    "import json, shutil, sys\n"
+    "from pathlib import Path\n"
+    "from tutormax.portable import digest, json_bytes\n"
+    "home = Path(sys.argv[1]); shutil.copytree(Path('examples/probability'), home); (home / 'reviews').mkdir()\n"
+    "scope = json.loads((home / 'scope.json').read_bytes())\n"
+    "names = ['scope.json', 'TEACHER.md', 'PRACTICE.md', 'ANSWERS.md', 'pedagogy.md', 'inputs/outline.md', 'inputs/slides.md']\n"
+    "snapshot = digest(json_bytes({n: digest((home / n).read_bytes()) for n in names}))\n"
+    "for role in ('coverage-check', 'math-check'):\n"
+    "    rows = []\n"
+    "    data = dict(schema=1, role=role, reviewer_session='synthetic-' + role, verdict='pass', unresolved=[], snapshot=snapshot, items=rows)\n"
+    "    if role == 'coverage-check':\n"
+    "        data['source_checks'] = [dict(id=r['id'], read_range='1-2', finding='synthetic') for r in scope['sources']]\n"
+    "        rows += [dict(id=t['id'], status='verified', evidence='synthetic', refs=t['refs'], units=['U%d' % i], questions=['Q%d' % i])\n"
+    "                 for i, t in enumerate(scope['targets'], 1)]\n"
+    "    else:\n"
+    "        rows += [dict(id=k, status='verified', evidence='synthetic') for k in ('U1', 'U2', 'Q1', 'Q2')]\n"
+    "    (home / 'reviews' / (role + '.json')).write_bytes(json_bytes(data))\n"
+)
+PRIVATE = "PRIVATE-COURSE-SENTINEL"
+
+
+def ready_made(case):
+    course = "local/ready-made"
+    case.cli("init", course, "--from-pack", "econ0010", "--author-session", AUTHOR)
+    state = case.next("现成方案建好后 / After importing a ready-made plan", "materials", 3, workspace=course)
+    require(state["setup"]["style"] == "done", "现成方案的讲法应默认生效 / The imported teaching style should count as confirmed")
+    (case.root / course / "inputs/syllabus/outline.md").write_bytes(b"# Synthetic outline\n1. Matrices\n")
+    case.add("materials --scan", case.cli("materials", course, "--scan").stdout)
+    case.cli("setup", course, "--cadence", "weekly")
+    case.cli("tools", "--workspace", course, "--none")
+    case.cli("setup", course, "--done", "supplements")
+    case.cli("setup", course, "--done", "learner")
+    state = case.next("向导全部做完 / Every setup step done", "pack_new", 1, workspace=course)
+    skipped = [key for key, value in state["setup"].items() if value == "skipped"]
+    require(not skipped, f"这一条路线不应跳过步骤 / Unexpected skipped steps: {skipped}")
+    return "现成方案走完 8 步（不跳过），讲法默认生效，按周出包。 / The ready-made route completed all eight steps."
+
+
+def chat_feedback(case):
+    home = case.init()
+    case.cli("setup", COURSE, "--done", "learner")
+    set_scope(home, sources=(SYLLABUS,), label=LABEL)
+    (home / "inputs" / SYLLABUS["file"]).write_bytes(f"# Synthetic syllabus {PRIVATE}\n1. {GOALS[0]}\n2. {GOALS[1]}\n".encode())
+    case.confirm()
+    case.prepare_lesson()
+    case.synthetic_review()
+    archive = case.root / case.cli("pack", COURSE).stdout.strip()
+    with ZipFile(archive) as zipped:
+        names = set(zipped.namelist())
+        start = zipped.read("START.md").decode("utf-8")
+    case.add("ZIP 成员 / ZIP members", "\n".join(sorted(names)))
+    require({"START.md", "REPORT_FORMAT.md"} <= names, "ZIP 缺开课指令或课后报告格式 / Missing chat files")
+    require(PRIVATE.encode() not in archive.read_bytes(), "ZIP 里出现了课程资料 / Course material leaked into the ZIP")
+    require("max-report" in start, "开课指令没有要求课后报告 / START.md lacks the report request")
+    labels = dict(format="max-labels/1", pack="01", session_date="2026-11-25", source="chatgpt",
+                  attempts=[dict(turn=4, unit="U1", item="Q1", result="wrong", first_try=True, hints=0,
+                                 error_type="sign", after="example", evidence="Synthetic wrong answer"),
+                            dict(turn=6, unit="U9", item=None, result="correct", first_try=True, hints=0,
+                                 error_type=None, after="none", evidence="Unit that does not exist")],
+                  self_reports=[dict(turn=3, unit="U1", text="I get it")])
+    path = case.root / "labels.json"
+    path.write_bytes(json.dumps(labels).encode("utf-8"))
+    output = case.cli("ingest", COURSE, "labels.json").stdout
+    case.add("ingest", output)
+    require("U9" in output and "1" in output, "坏条目没有被指出 / The bad row was not reported")
+    case.add("trace", case.cli("trace", COURSE, "--as-of", "2026-11-25").stdout)
+    log = (home / "learner/log.md").read_text(encoding="utf-8")
+    case.add("learner/log.md", log)
+    require("01/U1" in log, "教学日志没有更新 / The teaching log was not updated")
+    path.write_bytes(b'{"format": "something else"}')
+    rejected = case.cli("ingest", COURSE, "labels.json", expected=1)
+    case.add("坏标注 / Bad labels", rejected.stderr)
+    case.cli("new-pack", COURSE, "--language", "zh")
+    state = case.next("下一包 / Next pack", "pack_scope", 2)
+    require([row["kc"] for row in state["review_first"]] == ["01/U1"], f"review_first: {state['review_first']!r}")
+    return "ZIP 可在聊天里上课且不含资料；标注导入后日志和薄弱点更新，下一包先复习 01/U1；坏标注被拒。 / Chat ZIP, feedback and review-first work."
+
+
+def migration(case):
+    case.run([*PYTHON, "-c", LEGACY_FIXTURE, "local/legacy"])
+    before = case.cli("check", "local/legacy").stdout
+    case.add("迁移前 check / check before migration", before)
+    case.next("发现旧工作区 / Old workspace found", "migrate", 0, workspace="local/legacy")
+    case.add("migrate", case.cli("migrate", "local/legacy").stdout)
+    after = case.cli("check", "local/legacy").stdout
+    case.add("迁移后 check / check after migration", after)
+    require(before.startswith("PASS ") and after == before, "迁移前后 check 不一致 / check changed after migration")
+    return "旧工作区迁成课程 + 第 01 包，check 结果和快照不变。 / Migration kept the same PASS snapshot."
+
+
 CHECKS = (
     ("fresh-session", "全新会话续做 / Resume in a fresh session", fresh_session),
     ("changed-slides", "换课件须重确认 / Changed slides require confirmation", changed_slides),
     ("goals-only", "按学习目标定范围 / Confirm scope from a learning goal", goals_only),
     ("no-git", "没有 Git 的复制品 / A copy without Git", no_git),
     ("two-segments", "连续出两包 / Two lesson packs", two_segments),
+    ("ready-made", "现成方案走完向导 / Ready-made route through setup", ready_made),
+    ("chat-feedback", "聊天上课与课后回流 / Chat lesson and feedback", chat_feedback),
+    ("migration", "旧工作区迁移 / Migrating an old workspace", migration),
 )
 
 
