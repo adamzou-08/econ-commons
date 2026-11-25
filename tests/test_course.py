@@ -9,7 +9,7 @@ from tests._support import ROOT, TemporaryTestCase, cli, register, report_fixtur
 from tutormax.course import DOCUMENTS, OPTIONAL, STYLE, init, new_pack, setup
 from tutormax.guide import next_step
 from tutormax.pedagogy import SECTIONS
-from tutormax.portable import write_atomic
+from tutormax.portable import digest, write_atomic
 
 
 class CourseFlowTest(TemporaryTestCase):
@@ -115,7 +115,8 @@ class CourseFlowTest(TemporaryTestCase):
             path = directory / "scope.json"
             scope = json.loads(path.read_bytes())
             self.assertEqual(scope, dict(schema=1, language=lang, label="Lesson " + number,
-                                         confirmed=False, sources=[], targets=[]))
+                                         confirmed=False, sources=[], targets=[],
+                                         pedagogy_version=digest((self.home / STYLE).read_bytes())))
             for name in DOCUMENTS:
                 self.assertEqual((directory / name).read_bytes(), b"")
             state = self.state("pack_scope", 2)

@@ -14,7 +14,7 @@ from .ingest import ingest_command
 from .materials import add_command, materials_command
 from .learner import progress_command, record_command
 from .pack import pack
-from .pedagogy import pedagogy_command
+from .pedagogy import message, pedagogy_command
 from .portable import local_path
 from .migrate import legacy_pack, migrate
 from .review import ROLES, request_output, verify
@@ -160,12 +160,17 @@ def main():
     tracing.add_argument("--as-of", metavar="YYYY-MM-DD", help="按这一天计算（默认今天） / Compute as of this date (default today)")
     tracing.add_argument("--json", action="store_true")
     tracing.add_argument("--lang", choices=("zh", "en"))
-    pedagogy = sub.add_parser("pedagogy", help="整理和确认讲法 / Prepare and confirm a teaching approach")
+    pedagogy = sub.add_parser("pedagogy", help=message("pedagogy.help"))
     pedagogy.add_argument("workspace", type=Path, metavar="WS")
     pedagogy_action = pedagogy.add_mutually_exclusive_group(required=True)
-    pedagogy_action.add_argument("--template", action="store_true", help="写入七段模板 / Write the seven-section template")
-    pedagogy_action.add_argument("--status", action="store_true", help="查看各段的填写情况 / See which sections are filled")
-    pedagogy_action.add_argument("--confirm", action="store_true", help="保存学生的确认 / Save the learner's confirmation")
+    pedagogy_action.add_argument("--template", action="store_true", help=message("pedagogy.help_template"))
+    pedagogy_action.add_argument("--status", action="store_true", help=message("pedagogy.help_status"))
+    pedagogy_action.add_argument("--confirm", action="store_true", help=message("pedagogy.help_confirm"))
+    pedagogy_action.add_argument("--plan", action="store_true", help=message("pedagogy.help_plan"))
+    pedagogy_action.add_argument("--done-source", metavar="ID", help=message("pedagogy.help_done"))
+    pedagogy_action.add_argument("--portable", action="store_true", help=message("pedagogy.help_portable"))
+    pedagogy_action.add_argument("operation", choices=("import", "edit"), nargs="?", help=message("pedagogy.help_draft"))
+    pedagogy.add_argument("file", type=Path, nargs="?", metavar="FILE")
     pedagogy.add_argument("--json", action="store_true", help="输出 JSON / Print JSON")
     pedagogy.add_argument("--lang", choices=("zh", "en"), help="文字输出语言 / Language for text output")
     confirm = sub.add_parser("confirm-scope", help="保存已同意的学习范围 / Save the agreed scope")
@@ -322,7 +327,7 @@ def main():
     except (ValueError, OSError) as exc:
         prefix = "操作未完成 / BLOCKED:" if args.action in ("backup", "restore") else "BLOCKED:"
         lang = getattr(args, "lang", None)
-        message = exc.messages[lang] if isinstance(exc, SettingsError) and lang else str(exc)
-        print(f"{prefix} {message}", file=sys.stderr)
+        detail = exc.messages[lang] if isinstance(exc, SettingsError) and lang else str(exc)
+        print(f"{prefix} {detail}", file=sys.stderr)
         return 1
     return 0

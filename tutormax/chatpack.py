@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from .i18n import tr
-from .portable import local_file
+from .pedagogy import pack_style
 from .settings import read_preferences
 
 START = {
@@ -127,11 +127,6 @@ def chat_files(home, pack_path, language):
         files["PREFERENCES.md"] = preferences.encode("utf-8")
         instruction = "\n" + tr(lang, "chatpack.preferences_instruction") + "\n"
     files["START.md"] = START[lang].replace("{preferences}", instruction).encode("utf-8")
-    for name in ("pedagogy/TEACHING_SKILL.md", "pedagogy.md"):
-        try:
-            files["TEACHING_SKILL.md"] = local_file(home, name).read_bytes()
-            break
-        except (OSError, ValueError):
-            continue
+    files["TEACHING_SKILL.md"] = pack_style(home, pack_path)
     files.update(media_files(pack_path))
     return files

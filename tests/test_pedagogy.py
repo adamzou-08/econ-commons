@@ -146,7 +146,7 @@ class PedagogyTest(TemporaryTestCase):
         self.assertEqual(confirmation.keys(), {"sha256", "time"})
         self.assertEqual(confirmation["sha256"], digest(original))
         self.assertEqual(datetime.fromisoformat(confirmation["time"]).utcoffset(), timedelta(0))
-        self.assertEqual(current, dict(previous, setup={"style": "done"}))
+        self.assertEqual(current, dict(previous, setup={"style": "done"}, pedagogy_version=digest(original)))
         self.assertEqual(self.report("--status")["status"], "confirmed")
         self.path.write_bytes(original + b"\n<!-- An edit to the file -->\n")
         changed = self.report("--status")
@@ -178,7 +178,7 @@ class PedagogyTest(TemporaryTestCase):
         self.assertEqual(self.report("--confirm", workspace=pack)["status"], "confirmed")
         result = self.summary(pack)
         self.assertEqual(result["route"], "ready-made:econ0010")
-        self.assertEqual(result["pedagogy"], {"status": "confirmed", "filled": 7, "total": 7})
+        self.assertEqual(result["pedagogy"], {"status": "confirmed", "filled": 7, "total": 7, "distill": None})
         path.write_bytes(b"\xff\n")
         before = (pack / "course.json").read_bytes()
         for mode in ("--template", "--status", "--confirm"):
@@ -224,23 +224,25 @@ class PedagogyTest(TemporaryTestCase):
     def test_next_summary_matches_status_and_does_not_change_other_fields(self):
         self.assertIsNone(self.summary(self.temp / "no workspace")["pedagogy"])
         initial = self.summary()
-        self.assertEqual(initial.pop("pedagogy"), dict(status="template", filled=0, total=7))
+        self.assertEqual(initial.pop("pedagogy"), dict(status="template", filled=0, total=7, distill=None))
         self.assertEqual(initial["current"]["id"], "materials")
         self.fill_sections()
         for mode in ("--status", "--confirm"):
             report = self.report(mode)
             result = self.summary()
-            self.assertEqual(result.pop("pedagogy"), {key: report[key] for key in ("status", "filled", "total")})
+            self.assertEqual(result.pop("pedagogy"), dict(status=report["status"], filled=report["filled"],
+                                                         total=report["total"], distill=None))
             self.assertEqual(result["current"], initial["current"])
             self.assertEqual(result["setup"]["style"], "done" if mode == "--confirm" else "todo")
         self.path.write_bytes(self.path.read_bytes() + b"\nEdited after confirmation.\n")
         result = self.summary()
-        self.assertEqual(result.pop("pedagogy"), dict(status="changed", filled=7, total=7))
+        self.assertEqual(result.pop("pedagogy"), dict(status="changed", filled=7, total=7, distill=None))
         self.assertEqual(result, initial)
         self.path.write_bytes(b"\xff\n")
         report = self.report("--status", code=1)
         result = self.summary()
-        self.assertEqual(result.pop("pedagogy"), {key: report[key] for key in ("status", "filled", "total")})
+        self.assertEqual(result.pop("pedagogy"), dict(status=report["status"], filled=report["filled"],
+                                                     total=report["total"], distill=None))
         self.assertEqual(result, initial)
 
     def test_next_can_reach_teaching_and_keeps_review_invalidation(self):
@@ -251,7 +253,7 @@ class PedagogyTest(TemporaryTestCase):
         save(path, scope)
         self.assertEqual(self.summary()["current"]["id"], "pack_scope")
         confirm_scope(select_pack(self.workspace))
-        self.assertEqual(self.summary()["pedagogy"], dict(status="template", filled=0, total=7))
+        self.assertEqual(self.summary()["pedagogy"], dict(status="template", filled=0, total=7, distill=None))
         for file, heading in zip(DOCUMENTS, ("U1", "Q1", "Q1")):
             (directory / file).write_bytes(f"## {heading} One goal\n".encode("utf-8"))
         self.assertEqual(self.summary()["current"]["sub"], "request_reviews")
@@ -260,7 +262,7 @@ class PedagogyTest(TemporaryTestCase):
         self.assertEqual(cli("pack", self.workspace).returncode, 0)
         result = self.summary()
         self.assertEqual(result["current"]["id"], "pack_teach")
-        self.assertEqual(result["pedagogy"], dict(status="template", filled=0, total=7))
+        self.assertEqual(result["pedagogy"], dict(status="template", filled=0, total=7, distill=None))
         self.report("--template")
         self.assertEqual(cli("check", self.workspace).returncode, 1)
         result = self.summary()

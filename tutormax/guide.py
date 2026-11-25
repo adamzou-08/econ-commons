@@ -238,6 +238,10 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
 
     def at(step, you, ai, *, sub=None, status="current", missing=(), changed=(), commands=()):
         rows = [dict(id=key, n=i, status=states[key]) for i, key in enumerate(SETUP, 1)]
+        for row in rows:
+            if (row["id"] == "style" and row["status"] == "skipped" and pedagogy["distill"]
+                    and pedagogy["distill"]["done"]):
+                row["status"] = "later"
         n = 0
         if step in SETUP:
             n = list(SETUP).index(step) + 1
@@ -300,13 +304,22 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
                     text('guide.i_ll_set_up_learner_records')),
     }
     style_action = "--status"
-    if pedagogy["filled"] == pedagogy["total"]:
+    distill = pedagogy["distill"]
+    if data.get("pedagogy_draft"):
+        style_action = "--confirm"
+        instructions["style"] = (text("guide.read_style_draft"), text("guide.confirm_style_draft"))
+    elif distill and distill["done"] < distill["total"]:
+        style_action = "--plan"
+        instructions["style"] = (text("guide.continue_style"), text("guide.distill_next", **distill))
+    elif pedagogy["filled"] == pedagogy["total"]:
         style_action = "--confirm"
     elif pedagogy["status"] == "template" and not local_path(home, STYLE).exists():
         style_action = "--template"
+    if distill and distill["total"] and distill["done"] == distill["total"] and not data.get("pedagogy_draft"):
+        instructions["style"] = (text("guide.read_style_draft"), text("guide.synthesise_style"))
     commands = {
         "materials": [command("next", name)], "cadence": [command("setup", name, "--cadence", m) for m in ("weekly", "topic")],
-        "style": [command("pedagogy", name, style_action)],
+        "style": [command("pedagogy", name, option) for option in dict.fromkeys((style_action, "--plan", "--portable"))],
         "tools": [command("tools", "--workspace", name), command("tools", "--workspace", name, "--none")],
         "supplements": [command("setup", name, "--done", "supplements")], "learner": [command("setup", name, "--done", "learner")],
     }
@@ -335,7 +348,7 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
 
 def render(result, languages):
     current = result["current"]
-    marks = {"done": "✓", "current": "→", "stale": "↺", "todo": "·", "skipped": "–"}
+    marks = {"done": "✓", "current": "→", "stale": "↺", "todo": "·", "skipped": "–", "later": "–"}
 
     def lines(lang):
         zh = lang == "zh"
@@ -343,6 +356,8 @@ def render(result, languages):
         title = TITLES[step][lang]
         if step in SETUP:
             title = (tr(lang, 'guide.step_8', n=n)) + title
+            if step == "style" and result["pedagogy"]["distill"]:
+                title += " · " + tr(lang, "guide.distill_count", **result["pedagogy"]["distill"])
         elif step in CYCLE:
             number = result["pack_id"] or "01"
             title = (tr(lang, 'guide.pack', number=number)) + " · " + title

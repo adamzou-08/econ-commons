@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCUMENTS = ("TEACHER.md", "PRACTICE.md", "ANSWERS.md")
 STYLE = "pedagogy/TEACHING_SKILL.md"
 IMPORTED_STYLE = "pedagogy/11_TEACHING_SKILL.md"
+SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 DIRECTORIES = ("inputs/syllabus", "inputs/slides", "inputs/references", "pedagogy", "packs")
 OPTIONAL = ("style", "tools", "supplements", "learner")
 PRIMARY = ("syllabus", "slides")
@@ -180,6 +181,12 @@ def read_course(home):
     except ValueError as error:
         raise SettingsError("settings.read_course", detail=error) from error
     validate_settings(data)
+    saved = data.get("pedagogy_confirmed", {})
+    if not isinstance(saved, dict):
+        raise SettingsError("pedagogy.invalid_version")
+    for version in (data.get("pedagogy_version"), saved.get("sha256")):
+        if version is not None and (not isinstance(version, str) or not SHA256.fullmatch(version)):
+            raise SettingsError("pedagogy.invalid_version")
     return raw, data
 
 
@@ -227,6 +234,28 @@ def confirmation(data):
     return dict(sha256=digest(data), time=datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
 
+def save_with_course(home, original, course, name, before, after):
+    """Commit one related file and its course settings under the caller's course lock."""
+    settings_path = local_file(home, "course.json")
+    path = local_path(home, name)
+    existing = local_file(home, name).read_bytes() if path.exists() else None
+    if settings_path.read_bytes() != original or existing != before:
+        raise SettingsError("pedagogy.retry_save")
+    updated = json_bytes(course)
+    if after != before:
+        write_atomic(path, after)
+    try:
+        if updated != original:
+            write_atomic(settings_path, updated)
+    except (OSError, ValueError):
+        if after != before and path.read_bytes() == after:
+            if before is None:
+                path.unlink()
+            else:
+                write_atomic(path, before)
+        raise
+
+
 def create_directory(destination, files, directories):
     reject_link(destination.parent)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -254,6 +283,7 @@ def init(home, course, author, *, from_pack=None):
         demand(IMPORTED_STYLE in files, f"课程包缺少讲法 / Teaching file missing: {IMPORTED_STYLE}")
         files[STYLE] = files[IMPORTED_STYLE]
         data["pedagogy_confirmed"] = confirmation(files[STYLE])
+        data["pedagogy_version"] = data["pedagogy_confirmed"]["sha256"]
         data["setup"]["style"] = "done"
     from .materials import readme_files  # materials imports this module
 
@@ -333,6 +363,7 @@ def pack_label(pack, scope):
 
 def new_pack(home, language=None, label=None):
     from .doctor import diagnose
+    from .pedagogy import effective_style
 
     ok = diagnose(ROOT, Path.cwd())["ok"]
     if not ok or not local_path(home, "course.json").exists():
@@ -352,7 +383,9 @@ def new_pack(home, language=None, label=None):
         ids = pack_ids(home)
         number = int(ids[-1]) + 1 if ids else 1
         path = home / "packs" / f"{number:02d}"
-        scope = dict(schema=1, language=language, label=label, targets=[], confirmed=False, sources=[])
-        files = {**dict.fromkeys(DOCUMENTS, b""), "scope.json": json_bytes(scope)}
+        style = effective_style(home, data)
+        scope = dict(schema=1, language=language, label=label, targets=[], confirmed=False, sources=[],
+                     pedagogy_version=digest(style))
+        files = {**dict.fromkeys(DOCUMENTS, b""), "scope.json": json_bytes(scope), "TEACHING_SKILL.md": style}
         create_directory(path, files, ["reviews"])
     return path

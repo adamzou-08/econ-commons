@@ -63,17 +63,21 @@ def pose_for(result):
     return "asking"
 
 
-def step_cards(rows, lang):
+def step_cards(rows, lang, distill=None):
     cards = []
     for row in rows:
-        status = row["status"] if row["status"] in ("done", "current", "skipped", "stale") else "todo"
+        status = "skipped" if row["status"] == "later" else row["status"]
+        status = status if status in ("done", "current", "skipped", "stale") else "todo"
         step = row["id"]
+        chip = tr(lang, "ui.chip_" + status)
+        if step == "style" and distill and status in ("current", "skipped"):  # condensation progress, e.g. 3/7
+            chip = tr(lang, "ui.distill_current" if status == "current" else "ui.distill_later", **distill)
         need = ""
         if step in SETUP:  # the setup route says plainly which steps can be skipped
             kind = "optional" if step in OPTIONAL else "required"
             need = f'<span class="need {kind}">{esc(tr(lang, "ui.need_" + kind))}</span>'
         cards.append(template("step.html").substitute(
-            status=status, number=row["n"], chip=esc(tr(lang, "ui.chip_" + status)), need=need,
+            status=status, number=row["n"], chip=esc(chip), need=need,
             title=esc(TITLES[step][lang]), description=esc(tr(lang, "ui.step." + step + ".what")),
         ))
     return "".join(cards)
@@ -106,7 +110,7 @@ def page(result, lang, pose=None):
         agent=who, image=image, title=esc(title(result, lang)), answer=esc(answer),
         page_title=esc(tr(lang, "ui.page_title")), eyebrow=esc(tr(lang, "ui.eyebrow", course=result["course"] or "Max")),
         you_do=esc(result["you_do"][lang]), ai_does=esc(result["ai_does"][lang]), ask_ai=esc(tr(lang, "ui.ask_ai")),
-        route_title=esc(tr(lang, "ui.route")), setup_steps=step_cards(setup_rows, lang), cycle=cycle,
+        route_title=esc(tr(lang, "ui.route")), setup_steps=step_cards(setup_rows, lang, (result.get("pedagogy") or {}).get("distill")), cycle=cycle,
         this_step=esc(tr(lang, "ui.this_step", name=TITLES[step][lang])),
         why=esc(tr(lang, "ui.step." + step + ".why")),
         you_do_title=esc(tr(lang, "ui.you_do")), ai_does_title=esc(tr(lang, "ui.ai_does")),
