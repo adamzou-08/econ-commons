@@ -40,6 +40,8 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end
 .current .chip,.stale .chip{background:var(--who);color:#fff}
 .skipped .chip{background:var(--warn-soft);color:var(--warn)}
 .todo .chip{background:var(--mute-soft);color:var(--mute)}
+.need{float:right;font-size:12px;font-weight:600;color:var(--ink-3)}
+.need.optional{color:var(--warn)}
 .grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
 ul,ol{margin:4px 0 0;padding-left:1.2em}
 .gauges{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px}
@@ -50,7 +52,6 @@ ul,ol{margin:4px 0 0;padding-left:1.2em}
 .tree{font:13px/1.75 var(--mono);margin:8px 0 0;padding:10px 12px;background:var(--bg);border-radius:12px;overflow-x:auto;white-space:pre}
 .tree .hi{background:var(--who-1);color:var(--who-ink);border-radius:5px;padding:0 4px}
 .tree .c{color:var(--ink-3);font-family:var(--f)}
-.later div{background:var(--warn-soft);border-radius:12px;padding:8px 12px;margin-top:8px;font-size:14px}
 .note{font-size:12.5px;color:var(--ink-3)}
 @media (max-width:820px){.grid2{grid-template-columns:1fr}.route,.route.cycle{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.guide{flex-direction:column;align-items:flex-start}.pet{width:88px;height:100px}}
@@ -68,14 +69,14 @@ ul,ol{margin:4px 0 0;padding-left:1.2em}
   </section>
   <section>
     <h2 style="margin-bottom:8px">设置路线</h2>
-    <div class="route"><div class="step done"><span class="n">1</span> <span class="chip">完成</span><h3>检查环境</h3><p class="note">检查电脑能不能运行 Max。</p></div>
-<div class="step done"><span class="n">2</span> <span class="chip">完成</span><h3>选择课程</h3><p class="note">选现成方案或自己的课。</p></div>
-<div class="step done"><span class="n">3</span> <span class="chip">完成</span><h3>准备材料</h3><p class="note">放课纲、课件和参考资料。</p></div>
-<div class="step done"><span class="n">4</span> <span class="chip">完成</span><h3>选择学习节奏</h3><p class="note">按周出包，还是按 topic。</p></div>
-<div class="step skipped"><span class="n">5</span> <span class="chip">可稍后补</span><h3>确认讲法</h3><p class="note">把你喜欢的讲法整理成教学规范。</p></div>
-<div class="step current"><span class="n">6</span> <span class="chip">进行中</span><h3>选择工具</h3><p class="note">推荐 Manim、Mathematica、SymPy，也可以说你自己用的工具。</p></div>
-<div class="step todo"><span class="n">7</span> <span class="chip">未开始</span><h3>核对公开课补充</h3><p class="note">找公开课，部署审查员。</p></div>
-<div class="step todo"><span class="n">8</span> <span class="chip">未开始</span><h3>建立学习档案</h3><p class="note">打开学习档案。</p></div>
+    <div class="route"><div class="step done"><span class="n">1</span> <span class="chip">完成</span><span class="need required">必做</span><h3>检查环境</h3><p class="note">检查电脑能不能运行 Max。</p></div>
+<div class="step done"><span class="n">2</span> <span class="chip">完成</span><span class="need required">必做</span><h3>选择课程</h3><p class="note">选现成方案或自己的课。</p></div>
+<div class="step done"><span class="n">3</span> <span class="chip">完成</span><span class="need required">必做</span><h3>准备材料</h3><p class="note">放课纲、课件和参考资料。</p></div>
+<div class="step done"><span class="n">4</span> <span class="chip">完成</span><span class="need required">必做</span><h3>选择学习节奏</h3><p class="note">按周出包，还是按 topic。</p></div>
+<div class="step skipped"><span class="n">5</span> <span class="chip">已跳过</span><span class="need optional">可以跳过</span><h3>确认讲法</h3><p class="note">把你喜欢的讲法整理成教学规范。</p></div>
+<div class="step current"><span class="n">6</span> <span class="chip">进行中</span><span class="need optional">可以跳过</span><h3>选择工具</h3><p class="note">推荐 Manim、Mathematica、SymPy，也可以说你自己用的工具。</p></div>
+<div class="step todo"><span class="n">7</span> <span class="chip">未开始</span><span class="need optional">可以跳过</span><h3>核对公开课补充</h3><p class="note">找公开课，部署审查员。</p></div>
+<div class="step todo"><span class="n">8</span> <span class="chip">未开始</span><span class="need optional">可以跳过</span><h3>建立学习档案</h3><p class="note">打开学习档案。</p></div>
 </div>
   </section>
 
@@ -124,8 +125,6 @@ ul,ol{margin:4px 0 0;padding-left:1.2em}
       <p class="note" style="margin-top:8px">只在你的电脑上，不上传。</p>
     </section>
   </div>
-  <section class="card later"><h2>以后要补做</h2><div>确认讲法 · 对 AI 说「继续设置第 5 步」</div>
-</section>
   <p class="note">角色形象来自 CrossPet（github.com/lokicorvus/crosspet），GPT 角色设计 ZipZipPipe，按 CC BY-NC-SA 4.0 使用。</p>
 </div>
 </body>

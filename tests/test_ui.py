@@ -25,14 +25,17 @@ class PanelTest(TemporaryTestCase):
             result = next_step(ROOT, ROOT, self.home)
             return result, page(result, lang)
 
-    def test_route_matches_next_and_later_list_names_skipped_steps(self):
+    def test_route_matches_next_and_labels_required_and_optional_steps(self):
         result, html = self.panel()
         self.assertEqual(result["current"]["id"], "tools")
         for row in result["steps"]:
             chip = catalog("zh")["ui.chip_" + (row["status"] if row["status"] in ("done", "current", "skipped", "stale") else "todo")]
             self.assertRegex(html, rf'<span class="n">{row["n"]}</span> <span class="chip">{re.escape(chip)}</span>')
         self.assertIn("第 6/8 步", html)
-        self.assertIn("继续设置第 5 步", html)
+        self.assertEqual(html.count('class="need required"'), 4)
+        self.assertEqual(html.count('class="need optional"'), 4)
+        self.assertIn("可以跳过", html)
+        self.assertNotIn("以后要补做", html)
 
     def test_self_contained_escaped_and_bilingual(self):
         for lang in ("zh", "en"):

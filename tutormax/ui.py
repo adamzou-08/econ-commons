@@ -11,6 +11,7 @@ from string import Template
 
 from .card import actions, title
 from .doctor import detect_running_in
+from .course import OPTIONAL
 from .guide import CYCLE, SETUP, TITLES, next_step
 from .i18n import tr
 from .portable import write_atomic
@@ -69,8 +70,12 @@ def step_cards(rows, lang):
     for row in rows:
         status = row["status"] if row["status"] in ("done", "current", "skipped", "stale") else "todo"
         step = row["id"]
+        need = ""
+        if step in SETUP:  # the setup route says plainly which steps can be skipped
+            kind = "optional" if step in OPTIONAL else "required"
+            need = f'<span class="need {kind}">{esc(tr(lang, "ui.need_" + kind))}</span>'
         cards.append(template("step.html").substitute(
-            status=status, number=row["n"], chip=esc(tr(lang, "ui.chip_" + status)),
+            status=status, number=row["n"], chip=esc(tr(lang, "ui.chip_" + status)), need=need,
             title=esc(TITLES[step][lang]), description=esc(tr(lang, "ui.step." + step + ".what")),
         ))
     return "".join(cards)
@@ -85,12 +90,6 @@ def page(result, lang, pose=None):
     answer = tr(lang, "ui.answer_in", tool=tool) if tool else tr(lang, "ui.answer_any")
     setup_rows = [row for row in result["steps"] if row["id"] in SETUP]
     cycle_rows = [row for row in result["steps"] if row["id"] in CYCLE]
-    skipped = [row for row in setup_rows if row["status"] == "skipped"]
-    later = "".join(template("later-item.html").substitute(
-        title=esc(TITLES[row["id"]][lang]), action=esc(tr(lang, "ui.later_item", n=row["n"])),
-    ) for row in skipped)
-    if not later:
-        later = template("later-empty.html").substitute(message=esc(tr(lang, "ui.later_none")))
 
     pack = result["pack_id"] or "01"
     cycle = ""
@@ -126,7 +125,7 @@ def page(result, lang, pose=None):
         references_note=esc(tr(lang, "ui.tree_references")), pedagogy_note=esc(tr(lang, "ui.tree_pedagogy")),
         course_note=esc(tr(lang, "ui.tree_course")), learner_note=esc(tr(lang, "ui.tree_learner")),
         packs_note=esc(tr(lang, "ui.tree_packs")), **tree_classes,
-        later_title=esc(tr(lang, "ui.later")), later=later, credit=esc(tr(lang, "ui.credit")),
+        credit=esc(tr(lang, "ui.credit")),
     )
 
 
