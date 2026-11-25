@@ -21,6 +21,7 @@ from .sync import ROOT, sync_command
 from .tools import animate_command, sym_check_command, tools_command
 from .supplements import supplement_command
 from .trace import trace_command
+from .ui import ui_command
 from .workspace import confirm_scope, demo, lesson
 
 
@@ -102,6 +103,11 @@ def main():
     progress.add_argument("workspace", type=Path)
     progress.add_argument("--json", action="store_true")
     progress.add_argument("--lang", choices=("zh", "en"))
+    panel = sub.add_parser("ui", help="生成本地设置面板 / Write the local setup panel")
+    panel.add_argument("workspace", type=Path, nargs="?", metavar="COURSE")
+    panel.add_argument("--lang", choices=("zh", "en"))
+    panel.add_argument("--pose", choices=("greet", "thinking", "happy", "asking", "idle"))
+    panel.add_argument("--open", action="store_true", help="写完后打开 / Open it after writing")
     stuff = sub.add_parser("materials", help="登记 inputs/ 里的资料 / Register files in inputs/")
     stuff.add_argument("workspace", type=Path, metavar="COURSE")
     stuff.add_argument("--scan", action="store_true", required=True, help="扫描三个资料文件夹 / Scan the three folders")
@@ -221,6 +227,8 @@ def main():
             return record_command(args, selected)
         if args.action == "progress":
             return progress_command(selected, args.json, args.lang)
+        if args.action == "ui":
+            return ui_command(ROOT, args.workspace, args.lang, args.pose, args.open)
         if args.action == "materials":
             return materials_command(args.workspace, args.json, args.lang)
         if args.action == "supplement":

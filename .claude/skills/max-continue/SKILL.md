@@ -5,7 +5,7 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 # 继续 Max：出包和课后回流
 
-遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --json`，一次只问一件事，讲人话，命令由你运行。
+遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --json`，一次只问一件事，讲人话，命令由你运行。出包循环也用步骤卡片，标题写「第 <编号> 包 · 步骤名」；每做完一步运行 `python3 -m tutormax ui local/<课程>` 更新设置面板。
 
 ## 0 先看现在在哪
 

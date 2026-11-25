@@ -13,7 +13,17 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
 - **每一步开始前运行 `python3 -m tutormax next --json`**，按返回的 `current` 决定现在做什么，不要凭记忆跳步。
   - Windows 上如果没有 `python3`，就用 `py -3 -X utf8 -m tutormax`。
   - `you_do` / `ai_does` 是现成的人话，可以直接用。
-- 每步第一句说「设置第 N/8 步：…」，最后一句说「下一步是……」。
+- **每一步都用同一张步骤卡片回复**，格式固定：
+
+  ```
+  第 N/8 步 · 名称  ■■■■■□□□
+  一两句：这一步做什么、为什么。
+  你要做的（最多 3 条，编号）
+  AI 会做的（一两句）
+  ```
+
+  需要选择时，卡片后面给选项（见下一条）。看不懂的地方让他直接问你，你用他的语言解释。
+- **设置面板**：开始时运行 `python3 -m tutormax ui local/<课程> --open`（还没有课程时省略 `local/<课程>`），打开一个本地页面，上面有 8 步路线、这一步要做什么、时间和用量表盘、文件放哪里、以后要补做什么。每做完一步运行 `python3 -m tutormax ui local/<课程> --pose happy`，告诉他刷新一下页面；你在干活时用 `--pose thinking`。页面只用来看，选择都在对话里回答。
 - 需要对方选择时：Claude Code 用 AskUserQuestion 给可点的选项；Codex 列编号选项。
 - 命令由你运行，运行前用一句话说明在做什么。工具弹出权限确认时，告诉对方点「允许」就行。
 - 电脑密码、账号密码一律由对方自己输入，你不问也不经手。
@@ -59,7 +69,7 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
 
 ### 6 专业工具（`tools`，可跳过）
 
-1. 运行 `python3 -m tutormax tools`，用一两句人话说明每个工具做什么：Manim 做动画，Mathematica 做符号和数值计算，Python（SymPy 等）核对算式；他也可以说一个别的工具。
+1. 运行 `python3 -m tutormax tools`，用一两句人话说明推荐的几个工具各做什么：Manim 做动画，Mathematica 做符号和数值计算，Python（SymPy 等）核对算式。这些只是推荐：他可以指定任何自己用的工具（例如 MATLAB、GeoGebra、R），记成 `other:"名称"`。
 2. 他选了要装的：照输出里他那个系统的安装指引，由你运行（权限弹窗点「允许」）。要授权的（例如 Mathematica），告诉他去哪里激活，由他自己操作。装不上就如实说，不影响后面。
 3. 记下选择：`python3 -m tutormax tools --workspace local/<课程> --choose manim,sympy`（别的工具写 `other:"名称"`；都不要就用 `--none`）。
 

@@ -31,5 +31,12 @@ class LocaleTest(unittest.TestCase):
         for path in (ROOT / "tutormax").rglob("*.py"):
             used |= set(KEY_USE.findall(path.read_text(encoding="utf-8")))
         keys = set(load("zh"))
+        code = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "tutormax").rglob("*.py"))
+        used |= {key for key in keys if f'"{key}"' in code or f"'{key}'" in code}  # keys kept in tables
+        # Families looked up with a computed suffix, e.g. "ui.step." + step id.
+        for prefix in ("ui.step.", "ui.chip_"):
+            self.assertIn(f'"{prefix}" +', code)
+            used |= {key for key in keys if key.startswith(prefix)}
+            used.discard(prefix)
         self.assertEqual(sorted(used - keys), [])
         self.assertEqual(sorted(keys - used), [])

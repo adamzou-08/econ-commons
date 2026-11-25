@@ -44,4 +44,4 @@ python3 -m tutormax --help
 
 ## License
 
-代码与原创内容：MIT © 2026 Adam Zou。课程名称（ECON0005、ECON0010）只用于说明适用范围；本项目与 UCL 无官方关系。
+代码与原创内容：MIT © 2026 Adam Zou。MIT 只覆盖代码和原创内容；`tutormax/assets/pets/` 里的角色图来自 CrossPet，按 CC BY-NC-SA 4.0 使用（见该文件夹的 LICENSE.md）。课程名称（ECON0005、ECON0010）只用于说明适用范围；本项目与 UCL 无官方关系。
