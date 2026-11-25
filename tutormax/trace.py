@@ -10,6 +10,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
+from .i18n import tr
 from .course import PACK_ID, read_course
 from .learner import lesson_headings
 from .portable import json_bytes, local_path, locked_file
@@ -187,35 +188,31 @@ REASON_WORDS = {"low": ("掌握低于 0.6", "below 0.6"), "due": ("到了复习�
 
 def render(report, lang):
     zh = lang == "zh"
-    lines = [("截至 " if zh else "As of ") + report["as_of"]]
+    lines = [(tr(lang, 'trace.as_of')) + report["as_of"]]
     if not report["knowledge"]:
-        lines.append("还没有作答记录。" if zh else "No attempts recorded yet.")
+        lines.append(tr(lang, 'trace.no_attempts_recorded_yet'))
     for row in report["knowledge"]:
         name = f"{row['kc']} {row['title']}".strip()
         flag = ""
         if row["weak"]:
             words = "、".join(REASON_WORDS[r][0] for r in row["reasons"]) if zh else ", ".join(REASON_WORDS[r][1] for r in row["reasons"])
-            flag = (" · 薄弱：" if zh else " · weak: ") + words
-        lines.append(f"{name} · " + (f"掌握 {row['p_now']:.2f} · 复习 {row['review_on']} · {row['attempts']} 次作答" if zh else
-                                     f"mastery {row['p_now']:.2f} · review {row['review_on']} · {row['attempts']} attempts") + flag)
+            flag = (tr(lang, 'trace.weak')) + words
+        lines.append(f"{name} · " + (tr(lang, 'trace.mastery_review_attempts', p0=row['p_now'], p1=row['review_on'], p2=row['attempts'])) + flag)
     stats = report["profile"]
-    summary = (f"作答 {stats['attempts']} 次，自报「懂了」{stats['self_reports']} 次（不计入）。" if zh else
-               f"{stats['attempts']} attempts; {stats['self_reports']} self-reports (not counted).")
+    summary = (tr(lang, 'trace.attempts_self_reports_not_counted', p0=stats['attempts'], p1=stats['self_reports']))
     lines.append(summary)
     if "first_try_accuracy" in stats:
-        lines.append((f"首答独立答对率 {stats['first_try_accuracy']:.0%}" if zh else
-                      f"First-try independent accuracy {stats['first_try_accuracy']:.0%}"))
+        lines.append((tr(lang, 'trace.first_try_independent_accuracy', p0=stats['first_try_accuracy'])))
     if "hint_dependence" in stats:
-        lines.append((f"答对里需要提示的比例 {stats['hint_dependence']:.0%}" if zh else
-                      f"Correct answers that needed hints {stats['hint_dependence']:.0%}"))
+        lines.append((tr(lang, 'trace.correct_answers_that_needed_hints', p0=stats['hint_dependence'])))
     if "error_types" in stats:
         parts = ", ".join(f"{kind} {value:.0%}" for kind, value in stats["error_types"].items())
-        lines.append(("错误类型 " if zh else "Error types ") + parts)
+        lines.append((tr(lang, 'trace.error_types')) + parts)
     if "independent_correct_after" in stats:
         parts = ", ".join(f"{kind} {value:.0%}" for kind, value in stats["independent_correct_after"].items())
-        lines.append(("各讲法之后的独立答对率 " if zh else "Independent accuracy after each method ") + parts)
+        lines.append((tr(lang, 'trace.independent_accuracy_after_each_method')) + parts)
     if stats["attempts"] < MIN_SAMPLE:
-        lines.append("样本少于 5 次，暂不写画像。" if zh else "Fewer than 5 attempts, so no profile yet.")
+        lines.append(tr(lang, 'trace.fewer_than_5_attempts_so_no'))
     return "\n".join(lines)
 
 

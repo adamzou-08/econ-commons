@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+from .i18n import tr
 from .course import demand, edit_course, read_course
 from .portable import json_bytes, local_path
 
@@ -92,18 +93,17 @@ def render(report, lang):
     zh = lang != "en"
     lines = []
     for row in report["files"]:
-        state = ("新登记" if zh else "new") if row["status"] == "new" else ("已登记" if zh else "registered")
+        state = (tr(lang, 'materials.new')) if row["status"] == "new" else (tr(lang, 'materials.registered'))
         note = ""
         if row["problem"]:
             note = " · " + PROBLEMS[row["problem"]][0 if zh else 1]
         lines.append(f"{row['id']:4} {row['kind']:10} {row['file']} · {row['bytes']} bytes · {state}{note}")
     if not report["files"]:
-        lines.append("三个文件夹里还没有文件。" if zh else "No files in the three folders yet.")
+        lines.append(tr(lang, 'materials.no_files_in_the_three_folders'))
     for row in report["missing"]:
-        lines.append((f"找不到已登记的 {row['id']}（{row['file']}），登记先保留。" if zh else
-                      f"Registered {row['id']} ({row['file']}) is missing; the entry is kept."))
+        lines.append((tr(lang, 'materials.registered_is_missing_the_entry_is', p0=row['id'], p1=row['file'])))
     if not report["has_syllabus"]:
-        lines.append("还缺：syllabus/ 里至少放一份课纲或考纲。" if zh else "Still needed: at least one syllabus in syllabus/.")
+        lines.append(tr(lang, 'materials.still_needed_at_least_one_syllabus'))
     return "\n".join(lines)
 
 

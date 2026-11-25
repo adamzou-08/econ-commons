@@ -3,6 +3,7 @@ import shlex
 import sys
 from pathlib import Path
 
+from .i18n import text, tr
 from .course import (
     DOCUMENTS, OPTIONAL, STYLE, course_manifest, mandatory_steps, pack_ids, pack_label, read_course, select_pack,
 )
@@ -22,29 +23,29 @@ def words(zh, en):
 
 
 SETUP = {
-    "environment": words("检查环境", "Check setup"),
-    "course": words("选择课程", "Choose a course"),
-    "materials": words("准备材料", "Gather materials"),
-    "cadence": words("选择学习节奏", "Choose a study schedule"),
-    "style": words("确认讲法", "Confirm teaching style"),
-    "tools": words("选择工具", "Choose tools"),
-    "supplements": words("核对公开课补充", "Review supplements"),
-    "learner": words("建立学习档案", "Set up learner records"),
+    "environment": text('guide.check_setup'),
+    "course": text('guide.choose_a_course'),
+    "materials": text('guide.gather_materials'),
+    "cadence": text('guide.choose_a_study_schedule'),
+    "style": text('guide.confirm_teaching_style'),
+    "tools": text('guide.choose_tools'),
+    "supplements": text('guide.review_supplements'),
+    "learner": text('guide.set_up_learner_records'),
 }
 CYCLE = {
-    "pack_new": words("新建课程包", "Start a lesson pack"),
-    "pack_scope": words("确认范围", "Confirm scope"),
-    "pack_lesson": words("备课与审查", "Prepare and review"),
-    "pack_export": words("导出课程包", "Export the lesson pack"),
-    "pack_teach": words("去聊天里上课", "Study in chat"),
+    "pack_new": text('guide.start_a_lesson_pack'),
+    "pack_scope": text('guide.confirm_scope'),
+    "pack_lesson": text('guide.prepare_and_review'),
+    "pack_export": text('guide.export_the_lesson_pack'),
+    "pack_teach": text('guide.study_in_chat'),
 }
-TITLES = {**SETUP, **CYCLE, "migrate": words("迁移旧工作区", "Migrate the old workspace")}
+TITLES = {**SETUP, **CYCLE, "migrate": text('guide.migrate_the_old_workspace')}
 SUBTITLES = {
-    "write_lesson": words("写教案和练习", "Write the lesson and exercises"),
-    "request_reviews": words("请两位审查者核对", "Get independent reviews"),
-    "fix_findings": words("处理审查意见", "Resolve review findings"),
+    "write_lesson": text('guide.write_the_lesson_and_exercises'),
+    "request_reviews": text('guide.get_independent_reviews'),
+    "fix_findings": text('guide.resolve_review_findings'),
 }
-REVIEW_SUBJECTS = {"coverage-check": words("学习范围", "coverage"), "math-check": words("答案和推导", "correctness")}
+REVIEW_SUBJECTS = {"coverage-check": text('guide.coverage'), "math-check": text('guide.correctness')}
 
 
 def command(*args):
@@ -71,18 +72,16 @@ def lesson_issue(error):
     message = str(error)
     for name in DOCUMENTS:
         if name in message:
-            return words(f"请补全 {name} 的内容和小节编号。", f"Complete the numbered sections in {name}.")
+            return text('guide.complete_the_numbered_sections_in', name=name)
     if message == "Practice and answer Q IDs must match":
-        return words("练习和答案的题号需要一一对应。", "Give every exercise and its answer the same question number.")
-    return words(f"请核对教案文件。{message}", f"Check the lesson files. {message}")
+        return text('guide.give_every_exercise_and_its_answer')
+    return text('guide.check_the_lesson_files', message=message)
 
 
 def new_pack_prompt(mode, number):
     if mode == "weekly":
-        return words(f"这次是第 {number} 包，把这一周的课件放进 inputs/slides/，再选讲解语言。",
-                     f"For pack {number}, put that week’s slides in inputs/slides/ and choose the teaching language.")
-    return words("放一份 PPT 或说想学的主题，再选这一包的讲解语言。",
-                 "Share slides or a topic and choose the teaching language.")
+        return text('guide.for_pack_put_that_week_s', number=number)
+    return text('guide.share_slides_or_a_topic_and')
 
 
 def lesson_step(pack, raw, scope, at, cmd, next_number):
@@ -93,10 +92,10 @@ def lesson_step(pack, raw, scope, at, cmd, next_number):
     except (ValueError, OSError) as error:
         changed = scope_changes(pack, scope)
         stale = scope.get("confirmed") is True or bool(changed)
-        return at("pack_scope", words("和我核对学习目标及对应的页码。", "Check the goals and their source locations with me."),
-                  words("我会修正清单，再请你确认。", "I’ll repair the list and ask you to confirm."),
+        return at("pack_scope", text('guide.check_the_goals_and_their_source'),
+                  text('guide.i_ll_repair_the_list_and'),
                   status="stale" if stale else "current", changed=changed,
-                  missing=[words(f"请检查材料或引用。{error}", f"Check the materials or references. {error}")], commands=again)
+                  missing=[text('guide.check_the_materials_or_references', error=error)], commands=again)
 
     fingerprints = validated[-1]
     recorded = recorded_confirmation(pack, scope)
@@ -105,26 +104,23 @@ def lesson_step(pack, raw, scope, at, cmd, next_number):
         changed = scope_changes(pack, scope, fingerprints)
         stale = not inputs_match and (scope["confirmed"] or recorded is not None)
         if not has_goals:
-            missing = words("至少一个学习目标。", "At least one learning goal.")
+            missing = text('guide.at_least_one_learning_goal')
         elif stale and not isinstance(recorded, dict):
-            missing = words("旧范围缺少确认时的文件指纹，请再确认一次。",
-                            "This scope has no saved file fingerprints. Please confirm it once more.")
+            missing = text('guide.this_scope_has_no_saved_file')
         else:
-            missing = words("你对这次学习范围的确认。", "Your confirmation of this lesson’s scope.")
-        you = (words("看看这次要学哪些内容，告诉我是否合适。",
-                     "Check what this lesson will cover and tell me if it looks right.") if has_goals else
-               words("告诉我你想从这份材料里学会什么。", "Tell me what you want to learn from this material."))
+            missing = text('guide.your_confirmation_of_this_lesson_s')
+        you = (text('guide.check_what_this_lesson_will_cover') if has_goals else
+               text('guide.tell_me_what_you_want_to'))
         return at("pack_scope", you,
-                  words("我会列出目标和出处，等你确认后保存。",
-                        "I’ll list the goals and sources, then save them once you confirm."),
+                  text('guide.i_ll_list_the_goals_and'),
                   status="stale" if stale else "current", missing=[missing], changed=changed,
                   commands=[cmd("confirm-scope")] if has_goals else again)
 
     try:
         bundle = lesson_documents(pack, scope, validated)
     except (ValueError, OSError) as error:
-        return at("pack_lesson", words("等我按商定的目标备好这节课。", "Give me a moment to prepare the lesson we agreed on."),
-                  words("我会准备教案、练习和配套答案。", "I’ll write the lesson, exercises and matching answers."),
+        return at("pack_lesson", text('guide.give_me_a_moment_to_prepare'),
+                  text('guide.i_ll_write_the_lesson_exercises'),
                   sub="write_lesson", missing=[lesson_issue(error)], commands=again)
     issues = review_issues(pack.path, bundle)
     if issues:
@@ -134,30 +130,29 @@ def lesson_step(pack, raw, scope, at, cmd, next_number):
             for file in details:
                 subject = REVIEW_SUBJECTS[Path(file).stem]
                 if file in stale_reports:
-                    missing.append(words(f'{subject["zh"]}需要重新核对。', f'The {subject["en"]} review needs updating.'))
+                    missing.append(text('guide.the_review_needs_updating', subject=subject))
                 else:
-                    missing.append(words(f'等待{subject["zh"]}审查报告。', f'Waiting for the {subject["en"]} review.'))
+                    missing.append(text('guide.waiting_for_the_review', subject=subject))
             if stale_reports and not changed:
-                missing.append(words("旧指纹不足以确定改动的文件。", "The old snapshot does not identify the changed files."))
-            ai = words("我会分别请人核对学习范围和答案。", "I’ll request separate coverage and correctness reviews.")
+                missing.append(text('guide.the_old_snapshot_does_not_identify'))
+            ai = text('guide.i_ll_request_separate_coverage_and')
             if len(details) == 1:
                 subject = REVIEW_SUBJECTS[Path(details[0]).stem]
-                ai = words(f'我会请人核对{subject["zh"]}。', f'I’ll request the {subject["en"]} review.')
-            return at("pack_lesson", words("等我拿到本版教案的审查结果。", "Wait for the reviews of this lesson."),
+                ai = text('guide.i_ll_request_the_review', subject=subject)
+            return at("pack_lesson", text('guide.wait_for_the_reviews_of_this'),
                       ai, sub=sub, status="stale" if stale_reports else "current", missing=missing, changed=changed,
                       commands=[cmd("request", Path(file).stem) for file in details])
-        return at("pack_lesson", words("和我看看需要修正的地方。", "Look over the findings with me."),
-                  words("我会处理审查意见，再核验这版教案。", "I’ll address the findings and check this lesson again."),
+        return at("pack_lesson", text('guide.look_over_the_findings_with_me'),
+                  text('guide.i_ll_address_the_findings_and'),
                   sub=sub, missing=[words("待处理 · " + item, "Needs attention · " + item) for item in details],
                   commands=[cmd("check")])
 
     if not current_export(pack.path, bundle):
-        return at("pack_export", words("把审查通过的教案导出为 ZIP。", "Export the reviewed lesson as a ZIP."),
-                  words("我会再次核验这版教案并生成课程包。", "I’ll verify the lesson again and build the ZIP."),
+        return at("pack_export", text('guide.export_the_reviewed_lesson_as_a'),
+                  text('guide.i_ll_verify_the_lesson_again'),
                   commands=[cmd("pack")])
     exports = f"packs/{pack.path.name}/exports/"
-    result = at("pack_teach", words(f"把 {exports} 里的 ZIP 交给 ChatGPT 或 Claude 聊天，上完课把聊天记录带回。",
-                                    f"Give the ZIP from {exports} to a ChatGPT or Claude chat, then bring back the transcript."),
+    result = at("pack_teach", text('guide.give_the_zip_from_to_a', exports=exports),
                 new_pack_prompt(pack.course["cadence"]["mode"], next_number),
                 commands=[cmd("new-pack", "--language", lang) for lang in ("zh", "en")] + [cmd("backup")])
     result["learning"] = teach_summary(pack.path, bundle["anchors"])
@@ -257,46 +252,44 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
         return row
 
     if legacy:
-        return at("migrate", words("将这份旧工作区迁成一门课和第 01 包。", "Migrate this workspace to a course and pack 01."),
-                  words("我会保留已有的课程包文件和审查记录。", "I’ll preserve the lesson files and reviews."),
+        return at("migrate", text('guide.migrate_this_workspace_to_a_course'),
+                  text('guide.i_ll_preserve_the_lesson_files'),
                   commands=[command("migrate", name)])
     if not diagnosis["ok"]:
         english = diagnose(root, cwd, lang="en", running_in=running_in)
         missing = [words(zh["message"], en["message"]) for zh, en in zip(diagnosis["checks"], english["checks"])
                    if zh["required"] and zh["status"] == "fail"]
         commands = [command("sync")] if any(row["id"] == "sync" and row["status"] == "fail" for row in diagnosis["checks"]) else []
-        return at("environment", words("按提示准备学习环境。", "Follow the setup instructions."),
-                  words("我会再检查一次。", "I’ll check again."), missing=missing, commands=[*commands, command("doctor")])
+        return at("environment", text('guide.follow_the_setup_instructions'),
+                  text('guide.i_ll_check_again'), missing=missing, commands=[*commands, command("doctor")])
     if home is None:
         if choices:
             names = result["workspaces"]
-            return at("course", words("选一门要继续的课。", "Choose a course to continue."),
-                      words("我会查看这门课的进度。", "I’ll check that course’s progress."),
+            return at("course", text('guide.choose_a_course_to_continue'),
+                      text('guide.i_ll_check_that_course_s'),
                       missing=[words("待选择 · " + ", ".join(names), "Choose from " + ", ".join(names))],
                       commands=[command("next", "--json", item) for item in names])
-        return at("course", words("告诉我你想学哪门课。", "Tell me which course you want to study."),
-                  words("我会帮你选现成方案或建自己的课。", "I’ll help you import a course or set up your own."),
+        return at("course", text('guide.tell_me_which_course_you_want'),
+                  text('guide.i_ll_help_you_import_a'),
                   commands=[command("init", "--help")])
     if course_error:
-        return at("course", words("请核对课程设置文件。", "Check the course settings file."),
-                  words("我会重新读取设置。", "I’ll read the settings again."),
+        return at("course", text('guide.check_the_course_settings_file'),
+                  text('guide.i_ll_read_the_settings_again'),
                   missing=[words(course_error, course_error)], commands=[command("next", name)])
 
     instructions = {
-        "materials": (words("把一份课纲或考纲放进 inputs/syllabus/ 并登记。", "Register a syllabus from inputs/syllabus/."),
-                      words("我会把课纲登记到 course.json 的 sources，并核对课件和参考资料。",
-                            "I’ll register the syllabus in course.json and check the slides and references.")),
-        "cadence": (words("选按周或按专题学习。", "Choose a weekly or topic-based schedule."),
-                    words("我会保存节奏和可选的考试日期。", "I’ll save the schedule and optional exam date.")),
-        "style": (words("确认七段讲法，或跳过。", "Confirm the seven teaching sections or skip this step."),
-                  words("我会核对并保存你的讲法。", "I’ll check and save your teaching approach.")),
-        "tools": (words("选择要用的专业工具，或跳过。", "Choose optional tools or skip this step."),
-                  words("我会用 --choose 保存工具名，用 --none 记录空选择。",
-                            "I’ll save the tool names with --choose or record an empty choice with --none.")),
-        "supplements": (words("看过公开课清单后决定，或跳过。", "Review the supplementary courses or skip this step."),
-                        words("我会核对审查角色并保存决定。", "I’ll check the review roles and save your decision.")),
-        "learner": (words("选择是否建立学习档案。", "Decide whether to keep learner records."),
-                    words("我会按你的选择配置学习档案。", "I’ll set up learner records according to your choice.")),
+        "materials": (text('guide.register_a_syllabus_from_inputs_syllabus'),
+                      text('guide.i_ll_register_the_syllabus_in')),
+        "cadence": (text('guide.choose_a_weekly_or_topic_based'),
+                    text('guide.i_ll_save_the_schedule_and')),
+        "style": (text('guide.confirm_the_seven_teaching_sections_or'),
+                  text('guide.i_ll_check_and_save_your')),
+        "tools": (text('guide.choose_optional_tools_or_skip_this'),
+                  text('guide.i_ll_save_the_tool_names')),
+        "supplements": (text('guide.review_the_supplementary_courses_or_skip'),
+                        text('guide.i_ll_check_the_review_roles')),
+        "learner": (text('guide.decide_whether_to_keep_learner_records'),
+                    text('guide.i_ll_set_up_learner_records')),
     }
     style_action = "--status"
     if pedagogy["filled"] == pedagogy["total"]:
@@ -318,7 +311,7 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
 
     if selected is None:
         you = new_pack_prompt(data["cadence"]["mode"], next_number)
-        return at("pack_new", you, words("我会按你选的语言建立课程包。", "I’ll create the pack in your chosen language."),
+        return at("pack_new", you, text('guide.i_ll_create_the_pack_in'),
                   commands=[command("new-pack", name, "--language", lang) for lang in ("zh", "en")])
 
     def cmd(action, *args):
@@ -326,8 +319,8 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
         return command(action, name, *args, *selector)
 
     if scope_error:
-        return at("pack_scope", words("请检查范围文件。", "Check the scope file."),
-                  words("我会重新核对范围。", "I’ll check the scope again."),
+        return at("pack_scope", text('guide.check_the_scope_file'),
+                  text('guide.i_ll_check_the_scope_again'),
                   missing=[words(scope_error, scope_error)], commands=[cmd("next")])
     return lesson_step(selected, raw, scope, at, cmd, next_number)
 
@@ -341,22 +334,22 @@ def render(result, languages):
         step, n = current["id"], current["n"]
         title = TITLES[step][lang]
         if step in SETUP:
-            title = (f"第 {n}/8 步 " if zh else f"Step {n}/8 ") + title
+            title = (tr(lang, 'guide.step_8', n=n)) + title
         elif step in CYCLE:
             number = result["pack_id"] or "01"
-            title = (f"第 {number} 包" if zh else f"Pack {number}") + " · " + title
+            title = (tr(lang, 'guide.pack', number=number)) + " · " + title
             if result["label"] and result["label"] != f"第 {number} 包":
                 title += " · " + result["label"]
         if current["sub"]:
             title += " · " + SUBTITLES[current["sub"]][lang]
         details = [item[lang] for item in result["missing"]]
         if result["changed"]:
-            details.append(("有改动 · " if zh else "Changed · ") + ", ".join(result["changed"]))
+            details.append((tr(lang, 'guide.changed')) + ", ".join(result["changed"]))
         output = [
-            ("当前 · " if zh else "Now · ") + title,
-            ("你要做的 · " if zh else "You do · ") + result["you_do"][lang],
-            ("AI 会做的 · " if zh else "AI does · ") + result["ai_does"][lang],
-            ("还缺什么 · " if zh else "Missing · ") + (" ".join(" ".join(details).splitlines()) or ("齐了。" if zh else "Nothing.")),
+            (tr(lang, 'guide.now')) + title,
+            (tr(lang, 'guide.you_do')) + result["you_do"][lang],
+            (tr(lang, 'guide.ai_does')) + result["ai_does"][lang],
+            (tr(lang, 'guide.missing')) + (" ".join(" ".join(details).splitlines()) or (tr(lang, 'guide.nothing'))),
         ]
         if step == "pack_new":
             mode = result["cadence"]["mode"]
@@ -365,12 +358,12 @@ def render(result, languages):
             if result["cadence"].get("exam_date"):
                 choices.append(result["cadence"]["exam_date"])
             if result["tools"] is not None:
-                tools = ", ".join(result["tools"]["choices"]) or ("无" if zh else "none")
-                choices.append(("工具 " if zh else "Tools ") + tools)
+                tools = ", ".join(result["tools"]["choices"]) or (tr(lang, 'guide.none'))
+                choices.append((tr(lang, 'guide.tools')) + tools)
             skipped = [SETUP[key][lang] for key in OPTIONAL if result["setup"][key] == "skipped"]
             if skipped:
-                choices.append(("已跳过 " if zh else "Skipped ") + ", ".join(skipped))
-            output.append(("配置完成 · " if zh else "Setup complete · ") + " · ".join(choices))
+                choices.append((tr(lang, 'guide.skipped')) + ", ".join(skipped))
+            output.append((tr(lang, 'guide.setup_complete')) + " · ".join(choices))
         if result.get("learning"):
             output.append(suggestion_line(result["learning"]["next"], lang))
         return output

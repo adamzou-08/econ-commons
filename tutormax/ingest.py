@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
+from .i18n import tr
 from .course import PACK_ID, read_course, select_pack
 from .learner import lesson_headings
 from .portable import digest, json_bytes, local_path, locked_file, write_atomic
@@ -171,29 +172,26 @@ def log_entry(home, pack, language, as_of, before, after, fresh):
     old = {row["kc"]: row["p_now"] for row in before["knowledge"]}
     new = {row["kc"]: row for row in after["knowledge"]}
     touched = sorted({event["kc"] for event in attempts}, key=lambda kc: (int(kc.split("/")[0]), kc))
-    lines = [f"## {as_of.isoformat()} · " + (f"第 {pack} 包" if zh else f"Pack {pack}"), ""]
-    lines.append((f"- 作答 {len(attempts)} 次，自报「懂了」{reports} 次（不计入）。" if zh else
-                  f"- {len(attempts)} attempts; {reports} self-reports (not counted)."))
+    lines = [f"## {as_of.isoformat()} · " + (tr(language, 'ingest.pack', pack=pack)), ""]
+    lines.append((tr(language, 'ingest.attempts_self_reports_not_counted', p0=len(attempts), reports=reports)))
     for kc in touched:
         ids = ", ".join(event["id"][:8] for event in attempts if event["kc"] == kc)
         start = old.get(kc, 0.2)
-        lines.append((f"- {kc} 掌握 {start:.2f} → {new[kc]['p_now']:.2f}（依据 {ids}）" if zh else
-                      f"- {kc} mastery {start:.2f} → {new[kc]['p_now']:.2f} (evidence {ids})"))
+        lines.append((tr(language, 'ingest.mastery_evidence', kc=kc, start=start, p2=new[kc]['p_now'], ids=ids)))
     weak = after["weak"][:5]
     if weak:
         parts = ", ".join(f"{kc} {new[kc]['p_now']:.2f}" for kc in weak)
-        lines.append(("- 薄弱点：" if zh else "- Weak points: ") + parts)
-        lines.append(("- 下一包：开场复习 " if zh else "- Next pack: open with a review of ") + ", ".join(weak))
+        lines.append((tr(language, 'ingest.weak_points')) + parts)
+        lines.append((tr(language, 'ingest.next_pack_open_with_a_review')) + ", ".join(weak))
     errors = Counter(event["error_type"] for event in attempts if event["error_type"])
     if errors:
         kind, count = sorted(errors.items(), key=lambda pair: (-pair[1], pair[0]))[0]
         ids = ", ".join(event["id"][:8] for event in attempts if event["error_type"] == kind)
-        lines.append((f"- 下一包多出针对 {kind} 错误的变式（{count} 次，依据 {ids}）。" if zh else
-                      f"- Next pack: add variants that target {kind} errors ({count}, evidence {ids})."))
+        lines.append((tr(language, 'ingest.next_pack_add_variants_that_target', kind=kind, count=count, ids=ids)))
     if not weak and not errors:
-        lines.append("- 这一节没有新的薄弱点。" if zh else "- No new weak points from this lesson.")
+        lines.append(tr(language, 'ingest.no_new_weak_points_from_this'))
     path = local_path(home, "learner/log.md")
-    text = path.read_text(encoding="utf-8") if path.exists() else ("# 教学日志 / Teaching log\n" if zh else "# Teaching log\n")
+    text = path.read_text(encoding="utf-8") if path.exists() else (tr(language, 'ingest.teaching_log'))
     write_atomic(path, (text.rstrip("\n") + "\n\n" + "\n".join(lines) + "\n").encode("utf-8"))
 
 
@@ -227,15 +225,12 @@ def ingest(home, labels_path, pack_id=None):
 
 def render(report, lang):
     zh = lang != "en"
-    lines = [(f"第 {report['pack']} 包：新导入 {report['new']} 条，重复 {report['duplicates']} 条，跳过 {len(report['skipped'])} 条。" if zh else
-              f"Pack {report['pack']}: {report['new']} new, {report['duplicates']} duplicates, {len(report['skipped'])} skipped.")]
+    lines = [(tr(lang, 'ingest.pack_new_duplicates_skipped', p0=report['pack'], p1=report['new'], p2=report['duplicates'], p3=len(report['skipped'])))]
     for row in report["skipped"]:
-        lines.append((f"  跳过 {row['list']} 第 {row['index']} 条 · {row['field']} {row['reason']['zh']}" if zh else
-                      f"  Skipped {row['list']} #{row['index']} · {row['field']} {row['reason']['en']}"))
-    lines.append(("标注已存到 " if zh else "Labels saved at ") + report["copy"])
+        lines.append((tr(lang, 'ingest.skipped', p0=row['list'], p1=row['index'], p2=row['field'], reason=row['reason'])))
+    lines.append((tr(lang, 'ingest.labels_saved_at')) + report["copy"])
     if report["new"]:
-        lines.append("已更新 learner/log.md。接下来运行 trace 查看掌握情况。" if zh else
-                     "Updated learner/log.md. Run trace to see mastery.")
+        lines.append(tr(lang, 'ingest.updated_learner_log_md_run_trace'))
     return "\n".join(lines)
 
 

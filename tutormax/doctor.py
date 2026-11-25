@@ -6,6 +6,7 @@ import sys
 from importlib.util import find_spec
 from pathlib import Path
 
+from .i18n import pair, tr
 from .course import DIRECTORIES, course_manifest, demand, pack_ids, read_course, select_pack
 from .portable import json_bytes, local_path
 from .review import ROLES, review_path
@@ -112,27 +113,23 @@ def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
     python_ok = sys.version_info >= (3, 9)
     version = ".".join(map(str, sys.version_info[:3]))
     if python_ok:
-        add("python", True, f"Python {version} 可用。", f"Python {version} is ready.")
+        add("python", True, *pair('doctor.python_is_ready', version=version))
     else:
-        add("python", False, "从 python.org 安装 Python 3.9 或更新的版本。",
-            "Install Python 3.9 or later from python.org.")
+        add("python", False, *pair('doctor.install_python_3_9_or_later'))
 
     git = shutil.which("git") if (root / ".git").exists() else None
     git_ok = git is not None and bool(git_output(git, cwd, "--version"))
     if git_ok:
-        add("git", True, "Git 可用。", "Git is ready.")
+        add("git", True, *pair('doctor.git_is_ready'))
     else:
-        add("git", False, "要用 Git 更新，请通过 git clone 获取仓库。",
-            "To update with Git, get the repository with git clone.", required=False)
+        add("git", False, *pair('doctor.to_update_with_git_get_the'), required=False)
     repo_ok = cwd.resolve().is_relative_to(root.resolve()) and has_repository_marker(root)
     if not repo_ok:
-        add("repository", False, "在终端打开 ECON Commons 仓库的根目录。",
-            "Open the ECON Commons repository folder in your terminal.")
+        add("repository", False, *pair('doctor.open_the_project_repository_folder'))
     elif git_ok:
-        add("repository", True, "当前位于 ECON Commons 仓库。", "You are in the ECON Commons checkout.")
+        add("repository", True, *pair('doctor.you_are_in_the_project'))
     else:
-        add("repository", False, "已识别 ECON Commons 仓库。当前无法用 Git 更新。",
-            "ECON Commons repository found. Git updates are unavailable here.", required=False)
+        add("repository", False, *pair('doctor.project_repository_found_git_updates'), required=False)
 
     tools = [name for name in ("claude", "codex") if shutil.which(name)]
     # A hook is only ever started by the AI tool itself, even when that tool is not on PATH
@@ -141,28 +138,25 @@ def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
         tools.append(running_in)
     if tools:
         names = ", ".join(tools)
-        add("ai_tools", True, f"可用的 AI 工具有 {names}。", f"Available AI tools include {names}.")
+        add("ai_tools", True, *pair('doctor.available_ai_tools_include', names=names))
     else:
-        add("ai_tools", False, "按本仓库的安装指南安装 Claude Code 或 Codex，然后重新打开终端。",
-            "Install Claude Code or Codex using the repository's install guide, then reopen the terminal.")
+        add("ai_tools", False, *pair('doctor.install_claude_code_or_codex_using'))
 
     try:
         synced = not pending_updates(root)
     except (OSError, ValueError, TypeError, KeyError):
         synced = False
     if synced:
-        add("sync", True, "AI 接入配置已同步。", "AI integration files are up to date.")
+        add("sync", True, *pair('doctor.ai_integration_files_are_up_to'))
     else:
-        add("sync", False, "在仓库根目录同步配置。macOS 运行 `python3 -m tutormax sync`。Windows 运行 `py -3 -m tutormax sync`。",
-            "Sync the files from the repository root. On macOS run `python3 -m tutormax sync`. On Windows run `py -3 -m tutormax sync`.")
+        add("sync", False, *pair('doctor.sync_the_files_from_the_repository'))
 
     local = root / "local"
     target = local if local.is_dir() else root
     if not local.is_symlink() and os.access(target, os.W_OK | os.X_OK):
-        add("local", True, "可以在 local/ 里保存课程。", "Courses can be saved in local/.")
+        add("local", True, *pair('doctor.courses_can_be_saved_in_local'))
     else:
-        add("local", False, "local/ 不可写：把仓库放在自己的用户文件夹里（例如「文稿」），不要放在只读位置。",
-            "local/ is not writable. Keep the repository in your own user folder (for example Documents), not a read-only place.")
+        add("local", False, *pair('doctor.local_is_not_writable_keep_the'))
 
     optional_tools = {
         "manim": bool(manim_launcher()),
@@ -171,33 +165,31 @@ def diagnose(root, cwd, workspace=None, lang="zh", running_in=None):
     }
     for name, present in optional_tools.items():
         if present:
-            add(name, True, f"{name} 可用（可选）。", f"{name} is available (optional).", required=False)
+            add(name, True, *pair('doctor.is_available_optional', name=name), required=False)
         else:
-            add(name, False, f"未找到 {name}（可选），可以继续使用 Max。",
-                f"{name} is missing (optional). You can use Max now.", required=False)
+            add(name, False, *pair('doctor.is_missing_optional_you_can_use', name=name), required=False)
 
     details = None
     if workspace is not None:
         details, scope_issue = inspect_workspace(workspace)
         if details["course_valid"]:
-            add("course", True, "课程主页可用。", "The course home is ready.")
+            add("course", True, *pair('doctor.the_course_home_is_ready'))
         else:
-            add("course", False, f"请检查课程主页。{scope_issue}", f"Check the course home. {scope_issue}")
+            add("course", False, *pair('doctor.check_the_course_home', scope_issue=scope_issue))
         if details["pack_id"]:
             prefix = f"packs/{details['pack_id']}/"
             if scope_issue is None:
-                add("scope", True, f"{prefix}scope.json 合法。", f"{prefix}scope.json is valid.")
+                add("scope", True, *pair('doctor.scope_json_is_valid', prefix=prefix))
             else:
-                add("scope", False, f"请检查 {prefix}scope.json。{scope_issue}", f"Check {prefix}scope.json. {scope_issue}")
+                add("scope", False, *pair('doctor.check_scope_json', prefix=prefix, scope_issue=scope_issue))
             add("confirmed", details["confirmed"], "学习范围已确认。" if details["confirmed"] else "请核对范围并运行 confirm-scope。",
                 "Learner scope is confirmed." if details["confirmed"] else "Confirm the scope with confirm-scope.")
             missing = details["missing_reports"]
             if missing:
                 paths = ", ".join(missing)
-                add("reviews", False, f"请取得两份独立审查并补齐 {paths}。", f"Request independent reviews and save {paths}.")
+                add("reviews", False, *pair('doctor.request_independent_reviews_and_save', paths=paths))
             else:
-                add("reviews", True, "两份报告文件齐全，按 max-review 核对内容。",
-                    "Both report files are present. Use max-review to verify their contents.")
+                add("reviews", True, *pair('doctor.both_report_files_are_present_use'))
 
     return {"schema": 1, "ok": all(row["status"] != "fail" for row in checks),
             "checks": checks, "ai_tools": tools, "workspace": details}
@@ -215,8 +207,7 @@ def doctor_command(root, workspace, as_json, lang):
             print(marks[check["status"]], check["message"])
         zh = lang != "en"
         if report["ok"]:
-            print("环境好了。下一步对 AI 说「开始 Max」，或者「继续」。" if zh else
-                  'Setup is ready. Next, tell the AI "Start Max" or "Continue".')
+            print(tr(lang, 'doctor.setup_is_ready_next_tell_the'))
         else:
-            print("先按上面标 ✗ 的说明修好，再运行一次 doctor。" if zh else "Fix the items marked ✗, then run doctor again.")
+            print(tr(lang, 'doctor.fix_the_items_marked_then_run'))
     return int(not report["ok"])

@@ -16,7 +16,8 @@ ALLOWED = (
 
 
 def scanned_files():
-    files = [*ROOT.glob("tutormax/**/*.py"), *ROOT.glob("tutormax/skills/**/SKILL.md"), *ROOT.glob("tutormax/agents/*.md")]
+    files = [*ROOT.glob("tutormax/**/*.py"), *ROOT.glob("tutormax/skills/**/SKILL.md"), *ROOT.glob("tutormax/agents/*.md"),
+             *ROOT.glob("tutormax/locales/*.json")]
     return sorted(path for path in files if "__pycache__" not in path.parts)
 
 
