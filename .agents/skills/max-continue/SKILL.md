@@ -5,7 +5,7 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 # 继续 Max：出包和课后回流
 
-遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --json`，一次只问一件事，讲人话，命令由你运行。出包循环也用步骤卡片，标题写「第 <编号> 包 · 步骤名」；每做完一步运行 `python3 -m tutormax ui local/<课程>` 更新设置面板。
+遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --json`，一次只问一件事，讲人话，命令由你运行。出包循环也先运行 `python3 -m tutormax next --card local/<课程>`，原样贴出卡片；设置面板随时可以用 `python3 -m tutormax ui local/<课程> --open` 再打开，但设置做完以后不是必须的。
 
 ## 0 先看现在在哪
 
@@ -73,3 +73,25 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
    - 有条目被拒：照输出的说明改标注，再导入一次（重复导入不会重复计数）。
 4. 运行 `python3 -m tutormax trace local/<课程>`，用两三句人话告诉他：哪些知识点掌握得好、哪些还不熟、哪天该复习。只说统计出来的事实，不评价人。
 5. 说一句：「下一个包会先复习这些。」然后问他要不要现在出下一包。
+
+## 7 随时改设置（个性化）
+
+设置做完以后，学生只通过和你对话来个性化。向导写下的东西都能改，不要说「已经设置好了不能改」。
+
+1. 先运行 `python3 -m tutormax settings local/<课程> show`，知道现在是什么。
+2. 把他的话对应到设置，用一句话复述你要改什么，他说可以再改：
+
+   | 他说 | 你做 |
+   | --- | --- |
+   | 「以后按 topic」「改回按周」 | `settings … set cadence topic` 或 `weekly` |
+   | 「考试改到 6 月 10 日」「没有考试了」 | `settings … set exam_date 2027-06-10` 或 `none` |
+   | 「以后默认用英文讲」 | `settings … set language_default en` |
+   | 「加 Mathematica」「我用 MATLAB」「都不要了」 | `settings … set tools mathematica,other:"MATLAB"` 或 `none`（装软件按 `max-start` 第 6 步） |
+   | 「不要做动画了」「做动画」 | `settings … set animator off` 或 `on` |
+   | 「先别记学习档案」「重新记」 | `settings … set learner off` 或 `on`（关掉只是不再记，不删文件） |
+   | 「换个讲法」「讲法里加一条…」 | 按 `max-pedagogy` 修改讲法，他确认后才生效 |
+   | 「讲慢一点」「多给图」「例子用经济学的」这类没有对应设置的 | `settings … note "<他的原话>"`，以后每个包都会读到它 |
+
+3. 改完用白话告诉他改了什么、从哪一包开始生效。命令会打印新的步骤卡片，原样贴出。
+4. 他也可以自己改 `course.json` 或 `preferences.md`；下一条命令会检查，有错就照提示帮他改回。
+5. 想看设置面板：运行 `python3 -m tutormax ui local/<课程> --open`。
