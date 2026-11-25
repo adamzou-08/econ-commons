@@ -16,6 +16,14 @@ description: 设置向导第 5 步「蒸馏教学风格」，或者学习者说�
 - 现成方案：已经有维护者的 `TEACHING_SKILL.md`。问他是直接用，还是在它的基础上改。直接用就结束这一步。
 - 自建课程：运行 `python3 -m tutormax pedagogy local/<课程> --template`，建好七段骨架和放材料的文件夹 `inputs/pedagogy/`。
 
+## 先估算，再让他选怎么做
+
+材料放进 `inputs/pedagogy/` 以后，运行 `python3 -m tutormax pedagogy local/<课程> --plan`，用白话告诉他：大约要多少用量、几次对话。然后让他选：
+
+1. **现在在这里做**：一次只处理一份材料，见第 3 节。撞上额度就停，下次说「继续蒸馏」，从下一份接着做。
+2. **拿到网页聊天里做（更省）**：运行 `python3 -m tutormax pedagogy local/<课程> --portable`，把生成的提示词文件路径告诉他；他把提示词和材料一起贴进 ChatGPT 或 Claude 的网页聊天，把得到的文件存下来交给你；你运行 `python3 -m tutormax pedagogy local/<课程> import <文件>`，校验通过后一段一段给他看，他说可以再 `--confirm`。
+3. **先跳过**：`python3 -m tutormax setup local/<课程> --skip style`。出包照常，先用默认讲法（现成方案用维护者的版本），以后随时回来做。
+
 ## 2 取材（一次问一样，带他一步步做）
 
 1. **视频**：他喜欢的老师或频道的视频链接。
@@ -33,6 +41,8 @@ description: 设置向导第 5 步「蒸馏教学风格」，或者学习者说�
 
 ## 3 提炼成七段
 
+在这里做时，一份一份来：读完一份材料，把这份的要点写进 `local/<课程>/pedagogy/drafts/notes/<编号>.md`，运行 `python3 -m tutormax pedagogy local/<课程> --done-source <编号>`，再做下一份。全部做完，再合成七段。
+
 按 `TEACHING_SKILL.md` 的七段写，每段写短句，每段写什么照模板里的注释：1 目的、2 触发、3 教学理念、4 讲解步骤、5 板书与图、6 说话方式、7 产出约定。
 
 - 从材料借来的每条讲法写五项：动作、适用条件、一个原创示范、提问或变式、出处（文件名或链接；视频写大概时间）。
@@ -45,3 +55,4 @@ description: 设置向导第 5 步「蒸馏教学风格」，或者学习者说�
 1. 一次给他看一段，问「这样讲合适吗？」，按他的话改。
 2. 七段都看过、他说可以以后，运行 `python3 -m tutormax pedagogy local/<课程> --confirm`。
 3. 以后改了这份文件，`--status` 会显示 `changed`：把改动给他看，再确认一次。已经审查过的教案，讲法一改，审查就要重做，`next` 会提示。
+4. 以后想改讲法：运行 `python3 -m tutormax pedagogy local/<课程> edit`，按他的话改它打印出来的草稿，给他看改动，他说可以再 `--confirm`。旧版本都会保留；已经出过的包继续用它当时的版本。
