@@ -39,6 +39,7 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end
 .current{border-color:var(--who);box-shadow:0 0 0 3px var(--who-1)}
 .current .chip,.stale .chip{background:var(--who);color:#fff}
 .skipped .chip{background:var(--warn-soft);color:var(--warn)}
+.hint{margin-top:6px;font-weight:600;color:var(--who-ink)}
 .todo .chip{background:var(--mute-soft);color:var(--mute)}
 .need{float:right;font-size:12px;font-weight:600;color:var(--ink-3)}
 .need.optional{color:var(--warn)}
@@ -49,9 +50,6 @@ ul,ol{margin:4px 0 0;padding-left:1.2em}
 .gauge svg{width:132px;height:78px;overflow:visible}
 .gauge .v{font-size:13px;color:var(--ink-2);text-align:center}
 .gauge .k{font-size:12px;font-weight:600;color:var(--ink-3)}
-.tree{font:13px/1.75 var(--mono);margin:8px 0 0;padding:10px 12px;background:var(--bg);border-radius:12px;overflow-x:auto;white-space:pre}
-.tree .hi{background:var(--who-1);color:var(--who-ink);border-radius:5px;padding:0 4px}
-.tree .c{color:var(--ink-3);font-family:var(--f)}
 .note{font-size:12.5px;color:var(--ink-3)}
 @media (max-width:820px){.grid2{grid-template-columns:1fr}.route,.route.cycle{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.guide{flex-direction:column;align-items:flex-start}.pet{width:88px;height:100px}}
@@ -80,7 +78,7 @@ ul,ol{margin:4px 0 0;padding-left:1.2em}
 </div>
   </section>
 
-  <div class="grid2">
+  <div>
     <section class="card">
       <h2>这一步：选择工具</h2>
       <p style="margin-top:6px;color:var(--ink-2)">这几个只是推荐。装了以后，图可以做成动画，答案可以让程序再算一遍。用别的工具也行，不装也能上课。</p>
@@ -111,18 +109,6 @@ ul,ol{margin:4px 0 0;padding-left:1.2em}
 </div>
 </div>
       <p class="note" style="margin-top:6px">估算</p>
-    </section>
-    <section class="card">
-      <h2>文件放在哪里</h2>
-      <div class="tree"><span class="">inputs/</span>
-   ├─ syllabus/  <span class="c">课纲或考纲</span>
-   ├─ slides/  <span class="c">每次的 PPT</span>
-   └─ references/  <span class="c">教材、往年题</span>
-<span class="">pedagogy/</span>  <span class="c">教学规范</span>
-<span class="hi">course.json</span>  <span class="c">课程设置</span>
-<span class="">learner/</span>  <span class="c">学习档案</span>
-<span class="">packs/01/</span>  <span class="c">课程包</span></div>
-      <p class="note" style="margin-top:8px">只在你的电脑上，不上传。</p>
     </section>
   </div>
   <p class="note">角色形象来自 CrossPet（github.com/lokicorvus/crosspet），GPT 角色设计 ZipZipPipe，按 CC BY-NC-SA 4.0 使用。</p>

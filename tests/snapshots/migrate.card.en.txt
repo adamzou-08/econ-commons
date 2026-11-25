@@ -1,5 +1,5 @@
 Migrate the old workspace
 Nothing in the lesson changes and the reviews stay valid.
 You do
-1. Migrate this workspace to a course and pack 01.
+1. Just agree, and I’ll convert your old course to the new layout without changing it.
 The AI does: I’ll preserve the lesson files and reviews.

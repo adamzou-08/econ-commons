@@ -68,7 +68,7 @@ class CourseFlowTest(TemporaryTestCase):
         self.assertTrue((self.home / "learner").is_dir())
         self.assertEqual(result["cadence"], {"mode": "weekly", "exam_date": "2027-06-10"})
         self.assertEqual(result["tools"]["choices"], [])
-        self.assertIn("这次是第 1 包，把这一周的课件放进 inputs/slides/", result["you_do"]["zh"])
+        self.assertIn("这次是第 1 包：把这一周的课件拖进对话框", result["you_do"]["zh"])
         self.assertIn("第 01 包 ·", self.run_ok("next", self.home, "--lang", "zh"))
 
         (self.home / STYLE).write_bytes((text + "\nEdited style.").encode())

@@ -153,8 +153,7 @@ def lesson_step(pack, raw, scope, at, cmd, next_number):
         return at("pack_export", text('guide.export_the_reviewed_lesson_as_a'),
                   text('guide.i_ll_verify_the_lesson_again'),
                   commands=[cmd("pack")])
-    exports = f"packs/{pack.path.name}/exports/"
-    result = at("pack_teach", text('guide.give_the_zip_from_to_a', exports=exports),
+    result = at("pack_teach", text('guide.give_the_zip_from_to_a'),
                 new_pack_prompt(pack.course["cadence"]["mode"], next_number),
                 commands=[cmd("new-pack", "--language", lang) for lang in ("zh", "en")] + [cmd("backup")])
     result["learning"] = teach_summary(pack.path, bundle["anchors"])

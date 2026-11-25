@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from string import Template
 
-from .card import actions, title
+from .card import actions, hint, title
 from .doctor import detect_running_in
 from .course import OPTIONAL
 from .guide import CYCLE, SETUP, TITLES, next_step
@@ -20,8 +20,6 @@ PACKAGE = Path(__file__).resolve().parent
 PETS = PACKAGE / "assets" / "pets"
 TEMPLATES = PACKAGE / "templates"
 POSES = ("greet", "thinking", "happy", "asking", "idle")
-FOLDERS = dict(materials="inputs", cadence="course.json", tools="course.json", supplements="course.json",
-               course="course.json", style="pedagogy", learner="learner")
 # Typical upper estimates per step: (minutes, tokens). The gauges place these on a log scale.
 COST = dict(environment=(5, 5e3), course=(1, 2e3), materials=(15, 8e4), cadence=(1, 2e3), style=(60, 3e5),
             tools=(15, 5e3), supplements=(10, 8e4), learner=(1, 1e3), pack_new=(2, 2e3), pack_scope=(10, 5e4),
@@ -97,12 +95,6 @@ def page(result, lang, pose=None):
         cycle = template("cycle.html").substitute(
             title=esc(tr(lang, "ui.cycle", pack=pack)), steps=step_cards(cycle_rows, lang),
         )
-    target = "packs" if step in CYCLE else FOLDERS.get(step)
-    tree_classes = {
-        field + "_class": "hi" if name == target else ""
-        for field, name in (("inputs", "inputs"), ("pedagogy", "pedagogy"), ("course", "course.json"),
-                            ("learner", "learner"), ("packs", "packs"))
-    }
     time, tokens = COST[step]
     gauges = (
         gauge("g-time", level(time, 1, 60), tr(lang, "ui.gauge_time"), tr(lang, "ui.step." + step + ".time"), lang)
@@ -120,11 +112,7 @@ def page(result, lang, pose=None):
         you_do_title=esc(tr(lang, "ui.you_do")), ai_does_title=esc(tr(lang, "ui.ai_does")),
         actions="".join(template("action.html").substitute(action=esc(item)) for item in actions(result, lang)),
         gauges=gauges, estimate=esc(tr(lang, "ui.estimate")),
-        files_title=esc(tr(lang, "ui.files")), local_only=esc(tr(lang, "ui.local_only")), pack_number=esc(pack),
-        syllabus_note=esc(tr(lang, "ui.tree_syllabus")), slides_note=esc(tr(lang, "ui.tree_slides")),
-        references_note=esc(tr(lang, "ui.tree_references")), pedagogy_note=esc(tr(lang, "ui.tree_pedagogy")),
-        course_note=esc(tr(lang, "ui.tree_course")), learner_note=esc(tr(lang, "ui.tree_learner")),
-        packs_note=esc(tr(lang, "ui.tree_packs")), **tree_classes,
+        hint=f'<p class="hint">{esc(hint(result, lang))}</p>' if hint(result, lang) else "",
         credit=esc(tr(lang, "ui.credit")),
     )
 

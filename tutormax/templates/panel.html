@@ -22,26 +22,14 @@ $css</style>
     <div class="route">$setup_steps</div>
   </section>
 $cycle
-  <div class="grid2">
+  <div>
     <section class="card">
       <h2>$this_step</h2>
       <p style="margin-top:6px;color:var(--ink-2)">$why</p>
-      <p style="margin-top:10px"><b>$you_do_title</b></p><ol>$actions</ol>
+      <p style="margin-top:10px"><b>$you_do_title</b></p><ol>$actions</ol>$hint
       <p style="margin-top:8px"><b>$ai_does_title</b></p><ul><li>$ai_does</li></ul>
       <div class="gauges">$gauges</div>
       <p class="note" style="margin-top:6px">$estimate</p>
-    </section>
-    <section class="card">
-      <h2>$files_title</h2>
-      <div class="tree"><span class="$inputs_class">inputs/</span>
-   ├─ syllabus/  <span class="c">$syllabus_note</span>
-   ├─ slides/  <span class="c">$slides_note</span>
-   └─ references/  <span class="c">$references_note</span>
-<span class="$pedagogy_class">pedagogy/</span>  <span class="c">$pedagogy_note</span>
-<span class="$course_class">course.json</span>  <span class="c">$course_note</span>
-<span class="$learner_class">learner/</span>  <span class="c">$learner_note</span>
-<span class="$packs_class">packs/$pack_number/</span>  <span class="c">$packs_note</span></div>
-      <p class="note" style="margin-top:8px">$local_only</p>
     </section>
   </div>
   <p class="note">$credit</p>

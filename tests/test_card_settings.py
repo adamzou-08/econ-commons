@@ -76,6 +76,17 @@ class SnapshotTest(Repo):
                 self.assertEqual(first, self.panel(*args, "--lang", "zh"))
                 self.check(f"{state}.panel.zh.html", first)
 
+    def test_learner_never_sees_commands_paths_or_shell(self):
+        mechanics = re.compile(r"tutormax|inputs/|local/|packs/|course\.json|scope\.json|python|\.md\b|\.json\b|--\w|`|\$ |\|\s*\w+ ")
+        for state, args in self.states():
+            for lang in ("zh", "en"):
+                with self.subTest(state=state, lang=lang):
+                    card = self.run_ok("next", "--card", "--lang", lang, *args)
+                    self.assertIsNone(mechanics.search(card), card)
+                    html = self.panel(*args, "--lang", lang).decode("utf-8")
+                    visible = re.sub(r"<style>.*?</style>|<[^>]+>", " ", html, flags=re.S)
+                    self.assertIsNone(mechanics.search(visible), mechanics.search(visible))
+
     def test_panel_uses_the_bundled_template_and_no_network(self):
         html = self.panel("--lang", "en").decode("utf-8")
         self.assertEqual(re.findall(r'(?:src|href)="https?:', html), [])
@@ -111,7 +122,9 @@ class SettingsTest(Repo):
         course["cadence"]["mode"] = "daily"
         path.write_bytes(json.dumps(course).encode())
         card = self.run_ok("next", "--card", "--lang", "en", name)
-        self.assertIn("cadence.mode", card)
+        self.assertIn("Check the course settings file", card)  # plain words for the learner
+        state = json.loads(self.run_ok("next", "--json", name))
+        self.assertIn("cadence.mode", " ".join(item["en"] for item in state["missing"]))  # detail for the AI
         path.write_bytes(b"[]")
         result = cli("settings", name, "show", cwd=self.temp)
         self.assertEqual(result.returncode, 1)

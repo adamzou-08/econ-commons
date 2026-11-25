@@ -17,8 +17,8 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 ## 1 新的一包（`pack_new`）
 
-1. 他放了 PPT，或者说「讲一下 X」。按周的课程，`next` 会提示这次是第几包、该用哪一周的课件。
-   - 放了新文件：先运行 `python3 -m tutormax materials local/<课程> --scan`。
+1. 他把 PPT 拖进对话框，或者说「讲一下 X」。按周的课程，`next` 会提示这次是第几包、该用哪一周的课件。
+   - 他给了文件：读一下，运行 `python3 -m tutormax materials local/<课程> add "<文件路径>" --kind slides`（是别的资料就换成对应的类型），用一句话告诉他认出了什么。
 2. **先问这一包用什么语言讲**：「中文讲解，保留 English 术语」或「English」。
 3. 运行 `python3 -m tutormax new-pack local/<课程> --language zh|en --label "<短名字>"`。短名字例如 `Week 7`、`P1.3 Quadratics`、`2023 Paper 1`。
 
@@ -49,9 +49,9 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 ## 5 去聊天里上课（`pack_teach`）
 
-告诉他：
+先把导出的 ZIP 指给他：macOS 运行 `open -R "<ZIP 路径>"`，Windows 运行 `explorer /select,"<ZIP 路径>"`，让文件在访达或资源管理器里选中。然后告诉他：
 
-1. 打开 ChatGPT 或 Claude 的网页或 App，新开一个聊天，把 ZIP 传上去，再把 `START.md` 的内容粘进去，就开始上课。
+1. 打开 ChatGPT 或 Claude 的网页或 App，新开一个聊天，把这个课程包传上去，再把里面「开课指令」的内容粘进去，就开始上课。
 2. 下课时，上课的 AI 会输出一段「课后报告」。
 3. 把**整段聊天记录**带回这里：导出、复制粘贴，或者截图都可以；课后报告一起带来。
 4. 用其他 AI 上课也可以，但教学日志可能记不上。

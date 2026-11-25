@@ -1,10 +1,11 @@
 """Course material folders: what goes where, and registering new files in course.json."""
 import os
+import re
 from pathlib import Path
 
-from .i18n import tr
+from .i18n import pair, tr
 from .course import demand, edit_course, read_course
-from .portable import json_bytes, local_path
+from .portable import digest, json_bytes, local_path, write_atomic
 
 FOLDERS = {"syllabus": ("syllabus", "S"), "slides": ("slides", "L"), "references": ("reference", "R")}
 READABLE = {".pdf", ".ppt", ".pptx", ".key", ".doc", ".docx", ".md", ".txt", ".tex", ".html", ".htm", ".rtf",
@@ -110,4 +111,61 @@ def render(report, lang):
 def materials_command(home, as_json, lang):
     report = scan(home)
     print(json_bytes(report).decode("utf-8"), end="") if as_json else print(render(report, lang or "zh"))
+    return 0
+
+
+KIND_FOLDER = {"syllabus": "syllabus", "slides": "slides", "reference": "references"}
+SLIDE_TYPES = {".ppt", ".pptx", ".key", ".odp"}
+SYLLABUS_WORDS = re.compile(r"syllabus|spec|outline|handbook|module|课纲|考纲|大纲", re.IGNORECASE)
+SLIDE_WORDS = re.compile(r"slide|lecture|week|课件", re.IGNORECASE)
+MAX_FILE = 200 * 1024 * 1024
+
+
+def refuse(message_key, **params):
+    raise ValueError(" / ".join(pair(message_key, **params)))
+
+
+def guess_kind(path):
+    """Used only with --kind auto; the AI normally decides after reading the file."""
+    if SYLLABUS_WORDS.search(path.name):
+        return "syllabus"
+    if path.suffix.lower() in SLIDE_TYPES or SLIDE_WORDS.search(path.name):
+        return "slides"
+    return "reference"
+
+
+def add(home, files, kind="auto"):
+    """Copy files the learner handed over into the right inputs/ folder and register them."""
+    read_course(home)
+    placed = []
+    for given in files:
+        source = Path(given).expanduser()
+        if source.is_symlink() or not source.is_file():
+            refuse("materials.add_not_a_file", name=source.name)
+        if source.name.startswith(".") or source.name == "README.md":
+            refuse("materials.add_bad_name", name=source.name)
+        data = source.read_bytes()
+        if len(data) > MAX_FILE:
+            refuse("materials.add_too_big", name=source.name)
+        chosen = guess_kind(source) if kind == "auto" else kind
+        folder = local_path(home, "inputs/" + KIND_FOLDER[chosen])
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / source.name
+        if target.exists() and target.read_bytes() != data:
+            target = folder / f"{source.stem}-{digest(data)[:8]}{source.suffix}"
+        if not target.exists():
+            write_atomic(target, data)
+        placed.append((source.name, chosen, target.relative_to(home / "inputs").as_posix()))
+    report = scan(home)
+    ids = {row["file"]: row for row in report["files"]}
+    return [dict(name=name, kind=chosen, file=file, id=ids[file]["id"], problem=ids[file]["problem"])
+            for name, chosen, file in placed]
+
+
+def add_command(home, files, kind, lang):
+    for row in add(home, files, kind):
+        line = tr(lang, "materials.add_placed", name=row["name"], kind=tr(lang, "materials.kind_" + row["kind"]), id=row["id"])
+        if row["problem"]:
+            line += " · " + PROBLEMS[row["problem"]][0 if lang != "en" else 1]
+        print(line)
     return 0

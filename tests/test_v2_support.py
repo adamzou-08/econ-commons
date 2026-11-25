@@ -51,6 +51,35 @@ class MaterialsTest(TemporaryTestCase):
         course = json.loads((self.home / "course.json").read_bytes())
         self.assertIn("slides/week 1.pptx", [row["file"] for row in course["sources"]])  # kept, not deleted
 
+    def test_add_files_handed_over_in_chat(self):
+        outside = self.temp / "from the learner"
+        outside.mkdir()
+        files = {"Module spec 2026.pdf": b"%PDF spec", "Lecture 3.pptx": b"slides", "Textbook ch2.pdf": b"%PDF book",
+                 "notes.txt": b"my notes"}
+        for name, data in files.items():
+            (outside / name).write_bytes(data)
+        result = cli("materials", self.home, "add", *(outside / n for n in list(files)[:3]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        course = json.loads((self.home / "course.json").read_bytes())
+        kinds = {row["file"]: row["kind"] for row in course["sources"]}
+        self.assertEqual(kinds, {"syllabus/Module spec 2026.pdf": "syllabus", "slides/Lecture 3.pptx": "slides",
+                                 "references/Textbook ch2.pdf": "reference"})
+        self.assertIn("Module spec 2026.pdf", result.stdout)
+        self.assertEqual(cli("materials", self.home, "add", outside / "notes.txt", "--kind", "syllabus").returncode, 0)
+        self.assertTrue((self.home / "inputs/syllabus/notes.txt").is_file())
+        (outside / "Lecture 3.pptx").write_bytes(b"new version")
+        cli("materials", self.home, "add", outside / "Lecture 3.pptx")
+        self.assertEqual(len(list((self.home / "inputs/slides").glob("Lecture 3*.pptx"))), 2)
+        for bad in (outside / "missing.pdf", outside):
+            failed = cli("materials", self.home, "add", bad)
+            self.assertEqual(failed.returncode, 1)
+            self.assertNotIn("Traceback", failed.stderr)
+        try:
+            (outside / "link.pdf").symlink_to(outside / "Textbook ch2.pdf")
+        except OSError:
+            return
+        self.assertEqual(cli("materials", self.home, "add", outside / "link.pdf").returncode, 1)
+
     def test_supplements_register_https_links_once(self):
         item = add(self.home, "MIT OCW 18.01", "https://ocw.mit.edu/courses/18-01", license="CC BY-NC-SA")
         self.assertEqual(item["id"], "W1")

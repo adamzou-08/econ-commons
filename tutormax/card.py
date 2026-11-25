@@ -26,8 +26,15 @@ def title(result, lang):
 
 
 def actions(result, lang):
-    items = [result["you_do"], *result["missing"]]
-    return list(dict.fromkeys(" ".join(item[lang].splitlines()) for item in items))[:3]
+    """Only what the learner does; the AI's checklist (`missing`) stays in the JSON."""
+    if result["current"]["id"] == "materials":
+        return [tr(lang, "card.need_syllabus"), tr(lang, "card.need_slides"), tr(lang, "card.need_references")]
+    return [" ".join(result["you_do"][lang].splitlines())]
+
+
+def hint(result, lang):
+    """A last plain line for steps where the learner hands over files."""
+    return tr(lang, "card.drag_hint") if result["current"]["id"] == "materials" else ""
 
 
 def render_card(result, lang):
@@ -40,6 +47,8 @@ def render_card(result, lang):
         heading += "  " + "■" * previous + "□" * (total - previous)
     lines = [heading, tr(lang, "ui.step." + step + ".why"), tr(lang, "ui.you_do")]
     lines.extend(f"{number}. {action}" for number, action in enumerate(actions(result, lang), 1))
+    if hint(result, lang):
+        lines.append(hint(result, lang))
     lines.append(tr(lang, "card.ai_does", action=result["ai_does"][lang]))
     key = OPTIONS.get(step)
     if key and (step != "course" or not (result["workspace"] or result.get("workspaces"))):

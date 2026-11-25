@@ -11,7 +11,7 @@ from .guide import next_command
 from .hooks import hook_command
 from .i18n import LANGS, text, tr
 from .ingest import ingest_command
-from .materials import materials_command
+from .materials import add_command, materials_command
 from .learner import progress_command, record_command
 from .pack import pack
 from .pedagogy import pedagogy_command
@@ -132,7 +132,10 @@ def main():
     panel.add_argument("--open", action="store_true", help="写完后打开 / Open it after writing")
     stuff = sub.add_parser("materials", help="登记 inputs/ 里的资料 / Register files in inputs/")
     stuff.add_argument("workspace", type=Path, metavar="COURSE")
-    stuff.add_argument("--scan", action="store_true", required=True, help="扫描三个资料文件夹 / Scan the three folders")
+    stuff.add_argument("op", nargs="?", choices=("add", "scan"), help="add：放进学生给的文件 / add the learner's files")
+    stuff.add_argument("files", nargs="*", metavar="FILE")
+    stuff.add_argument("--kind", choices=("auto", "syllabus", "slides", "reference"), default="auto")
+    stuff.add_argument("--scan", action="store_true", help="扫描三个资料文件夹 / Scan the three folders")
     stuff.add_argument("--json", action="store_true")
     stuff.add_argument("--lang", choices=("zh", "en"))
     extra = sub.add_parser("supplement", help="登记公开课补充链接 / Register public course links")
@@ -263,6 +266,10 @@ def main():
         if args.action == "ui":
             return ui_command(ROOT, args.workspace, args.lang, args.pose, args.open)
         if args.action == "materials":
+            if args.op == "add":
+                if not args.files:
+                    raise ValueError("请给出要放进去的文件。 / Give at least one file to add.")
+                return add_command(args.workspace, args.files, args.kind, args.lang)
             return materials_command(args.workspace, args.json, args.lang)
         if args.action == "supplement":
             return supplement_command(args)
