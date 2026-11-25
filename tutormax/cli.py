@@ -5,10 +5,11 @@ from pathlib import Path
 
 from . import __version__
 from .backup import backup_workspace, list_backups, restore_workspace
-from .course import OPTIONAL, init, new_pack, select_pack, setup
+from .course import CADENCES, OPTIONAL, SettingsError, course_lock, init, new_pack, read_course, select_pack, setup
 from .doctor import doctor_command
 from .guide import next_command
 from .hooks import hook_command
+from .i18n import LANGS, text, tr
 from .ingest import ingest_command
 from .materials import materials_command
 from .learner import progress_command, record_command
@@ -17,6 +18,7 @@ from .pedagogy import pedagogy_command
 from .portable import local_path
 from .migrate import legacy_pack, migrate
 from .review import ROLES, request_output, verify
+from .settings import add_note, require_recording, set_setting, show_settings
 from .sync import ROOT, sync_command
 from .tools import animate_command, sym_check_command, tools_command
 from .supplements import supplement_command
@@ -41,6 +43,8 @@ def run_backup(args):
 
     if args.workspace is None:
         raise ValueError("请指定工作区目录 / Give the workspace directory to back up")
+    if local_path(args.workspace, "course.json").exists():
+        read_course(args.workspace)
     path = backup_workspace(args.workspace, destination, args.include_exports)
     print(f"备份位置 / Backup location  {path}")
     print(f"大小 / Size  {path.stat().st_size} 字节 / bytes")
@@ -53,6 +57,10 @@ class RemovedInitOption(argparse.Action):
         if option_string == "--language":
             parser.error("请用 new-pack --language 为每一包选语言。 / Choose the language with new-pack --language.")
         parser.error("请用 new-pack 在同一门课里开下一包。 / Start the next lesson with new-pack.")
+
+
+def help_text(key):
+    return " / ".join(text(key).values())
 
 
 def main():
@@ -75,21 +83,35 @@ def main():
     create.add_argument("--author-session", required=True)
     configure = sub.add_parser("setup", help="保存课程设置 / Save course settings")
     configure.add_argument("workspace", type=Path)
-    configure.add_argument("--cadence", choices=("weekly", "topic"))
+    configure.add_argument("--cadence", choices=CADENCES)
     configure.add_argument("--exam-date", metavar="YYYY-MM-DD")
     outcome = configure.add_mutually_exclusive_group()
     outcome.add_argument("--done", choices=("supplements", "learner"))
     outcome.add_argument("--skip", choices=OPTIONAL)
+    settings = sub.add_parser("settings", help=help_text("settings.help"))
+    settings.add_argument("workspace", type=Path, metavar="COURSE")
+    settings_ops = settings.add_subparsers(dest="op", required=True)
+    show = settings_ops.add_parser("show", help=help_text("settings.show_help"))
+    show.add_argument("--json", action="store_true")
+    change = settings_ops.add_parser("set", help=help_text("settings.set_help"))
+    change.add_argument("key")
+    change.add_argument("value")
+    note = settings_ops.add_parser("note", help=help_text("settings.note_help"))
+    note.add_argument("preference")
+    for op in (show, change, note):
+        op.add_argument("--lang", choices=LANGS)
     new = sub.add_parser("new-pack", help="按语言新建课程包 / Create a lesson pack in the selected language")
     new.add_argument("workspace", type=Path)
-    new.add_argument("--language", required=True, choices=("zh", "en"))
+    new.add_argument("--language", choices=LANGS, help=help_text("settings.new_pack_language_help"))
     new.add_argument("--label")
     migration = sub.add_parser("migrate", help="迁移旧工作区 / Migrate a v1 workspace")
     migration.add_argument("workspace", type=Path)
     guide = sub.add_parser("next", help="查看接下来要做什么 / See the next step")
     guide.add_argument("workspace", type=Path, nargs="?")
-    guide.add_argument("--json", action="store_true")
-    guide.add_argument("--lang", choices=("zh", "en"))
+    guide_format = guide.add_mutually_exclusive_group()
+    guide_format.add_argument("--json", action="store_true")
+    guide_format.add_argument("--card", action="store_true", help=help_text("card.help"))
+    guide.add_argument("--lang", choices=LANGS)
     record = sub.add_parser("record", help="记录一次学习观察 / Record a learning event")
     record.add_argument("workspace", type=Path)
     record.add_argument("--unit", required=True, help="教案中的单元 / Unit in TEACHER.md")
@@ -216,15 +238,26 @@ def main():
                 folder = select_pack(folder, args.pack).path
             return animate_command(folder, args.scene_file, args.scene, args.quality)
         if args.action == "next":
-            return next_command(ROOT, args.workspace, args.json, args.lang, args.pack)
-        if args.action in ("confirm-scope", "request", "check", "pack", "record", "progress"):
+            return next_command(ROOT, args.workspace, args.json, args.lang, args.pack, card=args.card)
+        if args.action == "settings":
+            if args.op == "show":
+                return show_settings(args.workspace, args.json, args.lang)
+            if args.op == "set":
+                set_setting(args.workspace, args.key, args.value)
+                return next_command(ROOT, args.workspace, False, args.lang, card=True)
+            add_note(args.workspace, args.preference)
+            print(tr(args.lang, "settings.note_saved"))
+            return 0
+        if args.action == "record":
+            with course_lock(args.workspace) as (_, course):
+                require_recording(course)
+                return record_command(args, select_pack(args.workspace, args.pack, data=course))
+        if args.action in ("confirm-scope", "request", "check", "pack", "progress"):
             if (args.action == "check" and args.pack is None and not local_path(args.workspace, "course.json").exists()
                     and local_path(args.workspace, "scope.json").is_file()):
                 selected = legacy_pack(args.workspace)
             else:
                 selected = select_pack(args.workspace, args.pack)
-        if args.action == "record":
-            return record_command(args, selected)
         if args.action == "progress":
             return progress_command(selected, args.json, args.lang)
         if args.action == "ui":
@@ -234,7 +267,9 @@ def main():
         if args.action == "supplement":
             return supplement_command(args)
         if args.action == "ingest":
-            return ingest_command(args.workspace, args.labels, args.pack, args.json, args.lang)
+            with course_lock(args.workspace) as (_, course):
+                require_recording(course)
+                return ingest_command(args.workspace, args.labels, args.pack, args.json, args.lang)
         if args.action == "trace":
             return trace_command(args.workspace, args.as_of, args.json, args.lang)
         if args.action == "pedagogy":
@@ -279,6 +314,8 @@ def main():
             print(f'接下来运行 / Next run  python3 -m tutormax doctor --workspace "{args.target}"')
     except (ValueError, OSError) as exc:
         prefix = "操作未完成 / BLOCKED:" if args.action in ("backup", "restore") else "BLOCKED:"
-        print(f"{prefix} {exc}", file=sys.stderr)
+        lang = getattr(args, "lang", None)
+        message = exc.messages[lang] if isinstance(exc, SettingsError) and lang else str(exc)
+        print(f"{prefix} {message}", file=sys.stderr)
         return 1
     return 0

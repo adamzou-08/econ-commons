@@ -1,0 +1,6 @@
+Pack 01 · Confirm scope  ■□□□□
+The lesson and the reviews depend on the scope.
+You do
+1. Tell me what you want to learn from this material.
+2. At least one learning goal.
+The AI does: I’ll list the goals and sources, then save them once you confirm.

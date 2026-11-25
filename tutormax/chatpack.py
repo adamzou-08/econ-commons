@@ -3,7 +3,9 @@ import json
 import os
 from pathlib import Path
 
+from .i18n import tr
 from .portable import local_file
+from .settings import read_preferences
 
 START = {
     "zh": """# 开课指令
@@ -27,7 +29,7 @@ START = {
 3. 做练习时先让我自己做。我卡住了才给提示，每次写明「提示 1」「提示 2」……
 4. 我说「懂了」时，出一道新题让我做，不要直接往下讲。
 5. 我说「下课」，或者讲完全部单元时，按 `REPORT_FORMAT.md` 输出一个 `max-report` 代码块，然后提醒我：把这整段聊天记录带回 Max。
-
+{preferences}
 现在从 `TEACHER.md` 的第一部分开始。
 """,
     "en": """# Start the lesson
@@ -51,7 +53,7 @@ Rules:
 3. Let me try each exercise first. Give hints only when I'm stuck, and number them: "Hint 1", "Hint 2" and so on.
 4. When I say "I get it", give me a new question to try instead of moving on.
 5. When I say "end of class", or we finish every unit, output a `max-report` code block as described in `REPORT_FORMAT.md`, then remind me to bring this whole chat back to Max.
-
+{preferences}
 Start with the first part of `TEACHER.md`.
 """,
 }
@@ -118,7 +120,13 @@ def media_files(pack_path):
 
 def chat_files(home, pack_path, language):
     lang = "en" if language == "en" else "zh"
-    files = {"START.md": START[lang].encode("utf-8"), "REPORT_FORMAT.md": report_format(pack_path.name, lang)}
+    files = {"REPORT_FORMAT.md": report_format(pack_path.name, lang)}
+    preferences = read_preferences(home)
+    instruction = ""
+    if preferences is not None:
+        files["PREFERENCES.md"] = preferences.encode("utf-8")
+        instruction = "\n" + tr(lang, "chatpack.preferences_instruction") + "\n"
+    files["START.md"] = START[lang].replace("{preferences}", instruction).encode("utf-8")
     for name in ("pedagogy/TEACHING_SKILL.md", "pedagogy.md"):
         try:
             files["TEACHING_SKILL.md"] = local_file(home, name).read_bytes()

@@ -5,7 +5,8 @@ from pathlib import Path
 
 from .i18n import text, tr
 from .course import (
-    DOCUMENTS, OPTIONAL, STYLE, course_manifest, mandatory_steps, pack_ids, pack_label, read_course, select_pack,
+    DOCUMENTS, OPTIONAL, STYLE, SettingsError, course_manifest, mandatory_steps, pack_ids, pack_label, read_course,
+    select_pack,
 )
 from .doctor import diagnose
 from .learner import suggestion_line, teach_summary
@@ -13,6 +14,7 @@ from .packs import catalogue
 from .pedagogy import pedagogy_summary
 from .portable import json_bytes, local_path
 from .progress import current_export, review_issues, scope_changes
+from .settings import read_preferences
 from .tools import saved_choices, tool_summary
 from .workspace import confirmation_inputs, lesson_documents, read_scope, recorded_confirmation, scope_inputs
 from .trace import read_events, review_first
@@ -206,8 +208,10 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
         try:
             _, data = read_course(home)
             manifest = course_manifest(home, data)
+        except SettingsError as error:
+            course_error = error.messages
         except (ValueError, OSError) as error:
-            course_error = str(error)
+            course_error = words(str(error), str(error))
 
     diagnosis = diagnose(root, cwd, running_in=running_in)
     pedagogy = pedagogy_summary(home, data) if data else None
@@ -247,6 +251,11 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
                    you_do=you, ai_does=ai, missing=list(missing), changed=list(changed), commands=list(commands))
         if step in ("pack_scope", "pack_lesson"):
             row["review_first"] = weak_points(home)
+            try:
+                row["preferences"] = read_preferences(home, 2000) or ""
+            except SettingsError as error:
+                row["preferences"] = ""
+                row["missing"].append(error.messages)
         elif step == "pack_teach":
             row["feedback"] = feedback_state(home, result["pack_id"])
         return row
@@ -275,7 +284,7 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
     if course_error:
         return at("course", text('guide.check_the_course_settings_file'),
                   text('guide.i_ll_read_the_settings_again'),
-                  missing=[words(course_error, course_error)], commands=[command("next", name)])
+                  missing=[course_error], commands=[command("next", name)])
 
     instructions = {
         "materials": (text('guide.register_a_syllabus_from_inputs_syllabus'),
@@ -375,10 +384,14 @@ def render(result, languages):
     return "\n".join([*output, progress])
 
 
-def next_command(root, workspace, as_json, lang, pack_id=None):
+def next_command(root, workspace, as_json, lang, pack_id=None, *, card=False):
     result = next_step(root, Path.cwd(), workspace, pack_id=pack_id)
     if as_json:
         print(json_bytes(result).decode("utf-8"), end="")
+    elif card:
+        from .card import render_card
+
+        print(render_card(result, lang or "zh"))
     else:
         languages = [lang] if lang else ["zh", "en"]
         if not lang and result["pack_id"]:

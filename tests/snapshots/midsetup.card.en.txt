@@ -1,0 +1,6 @@
+Step 6/8 · Choose tools  ■■■■■□□□
+These are only suggestions. With them, figures can become animations and answers can be rechecked by a program. Other tools work too, and you can study without any.
+You do
+1. Pick from the suggested tools or name your own; you can also skip this.
+The AI does: I’ll check which tools are installed, help install the ones you want, and save your choice.
+Options: Manim / Mathematica / SymPy / None

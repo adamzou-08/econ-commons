@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Max 设置面板</title>
+  <style>
+:root{--bg:#F5F5F7;--card:#FFFFFF;--ink:#1D1D1F;--ink-2:#424245;--ink-3:#6E6E73;--line:#E8E8ED;
+--ok:#159A62;--ok-soft:#E4F7EE;--warn:#9A5800;--warn-soft:#FDF0D9;--mute:#6E6E73;--mute-soft:#EFEFF2;
+--who:#D4692F;--who-ink:#A44E1E;--who-1:#FFF3EA;--who-2:#FFE1CC;--shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.07);
+--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Helvetica Neue","Segoe UI","Microsoft YaHei",Roboto,sans-serif;
+--mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1C1C1E;--ink:#F5F5F7;--ink-2:#D2D2D7;--ink-3:#98989D;--line:#2A2A2D;
+--ok:#4FD39A;--ok-soft:#0F2A1E;--warn:#F0B35A;--warn-soft:#352610;--mute:#A1A1A6;--mute-soft:#232325;
+--who:#F19A63;--who-ink:#F7B98F;--who-1:#2B1A10;--who-2:#3D2416;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);color-scheme:dark}}
+body.gpt{--who:#4E6FB8;--who-ink:#34508F;--who-1:#EEF3FD;--who-2:#DCE6FA}
+@media (prefers-color-scheme:dark){body.gpt{--who:#8FAEF2;--who-ink:#B7CCF7;--who-1:#141C2E;--who-2:#1D2945}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--f);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-left,0px)) 48px;display:grid;gap:16px}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:clamp(24px,3.4vw,32px)} h2{font-size:17px} p{margin:0}
+.eyebrow{font-size:13px;font-weight:600;color:var(--ink-3)}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px}
+.who{font-size:13px;padding:4px 12px;border-radius:980px;background:var(--who-1);color:var(--who-ink);font-weight:600}
+.card{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:18px;min-width:0}
+.guide{display:flex;gap:16px;align-items:flex-end}
+.pet{flex:none;width:110px;height:126px;object-fit:contain;object-position:50% 100%}
+.say{background:var(--card);border:2px solid var(--who-2);border-radius:18px;padding:12px 14px;min-width:0}
+.say b{display:block;color:var(--who-ink);font-size:13px;margin-bottom:2px}
+.say .hint{margin-top:6px;font-size:13px;color:var(--ink-3)}
+.route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.route.cycle{grid-template-columns:repeat(5,minmax(0,1fr))}
+.step{border-radius:14px;padding:10px 12px;background:var(--card);border:1.5px solid var(--line);min-width:0}
+.step .n{font:600 12px var(--mono);color:var(--ink-3)}
+.step h3{font-size:15px;margin:2px 0 4px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:980px}
+.done .chip{background:var(--ok-soft);color:var(--ok)}
+.current{border-color:var(--who);box-shadow:0 0 0 3px var(--who-1)}
+.current .chip,.stale .chip{background:var(--who);color:#fff}
+.skipped .chip{background:var(--warn-soft);color:var(--warn)}
+.todo .chip{background:var(--mute-soft);color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+ul,ol{margin:4px 0 0;padding-left:1.2em}
+.gauges{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px}
+.gauge{display:grid;justify-items:center;gap:2px;background:var(--bg);border-radius:14px;padding:8px 12px 10px;min-width:150px}
+.gauge svg{width:132px;height:78px;overflow:visible}
+.gauge .v{font-size:13px;color:var(--ink-2);text-align:center}
+.gauge .k{font-size:12px;font-weight:600;color:var(--ink-3)}
+.tree{font:13px/1.75 var(--mono);margin:8px 0 0;padding:10px 12px;background:var(--bg);border-radius:12px;overflow-x:auto;white-space:pre}
+.tree .hi{background:var(--who-1);color:var(--who-ink);border-radius:5px;padding:0 4px}
+.tree .c{color:var(--ink-3);font-family:var(--f)}
+.later div{background:var(--warn-soft);border-radius:12px;padding:8px 12px;margin-top:8px;font-size:14px}
+.note{font-size:12.5px;color:var(--ink-3)}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}.route,.route.cycle{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.guide{flex-direction:column;align-items:flex-start}.pet{width:88px;height:100px}}
+</style>
+</head>
+<body class="claude">
+<div class="wrap">
+  <header>
+    <div><div class="eyebrow">Max · Algebra</div><h1>第 01 包 · 确认范围</h1></div>
+    <span class="who">在 Claude Code 对话里回答</span>
+  </header>
+  <section class="card guide">
+    <img class="pet" alt="" src="data:image/webp;base64,<image>">
+    <div class="say"><b>第 01 包 · 确认范围</b><p>告诉我你想从这份材料里学会什么。 我会列出目标和出处，等你确认后保存。</p><p class="hint">看不懂的地方，直接在对话里问 AI。</p></div>
+  </section>
+  <section>
+    <h2 style="margin-bottom:8px">设置路线</h2>
+    <div class="route"><div class="step done"><span class="n">1</span> <span class="chip">完成</span><h3>检查环境</h3><p class="note">检查电脑能不能运行 Max。</p></div>
+<div class="step done"><span class="n">2</span> <span class="chip">完成</span><h3>选择课程</h3><p class="note">选现成方案或自己的课。</p></div>
+<div class="step done"><span class="n">3</span> <span class="chip">完成</span><h3>准备材料</h3><p class="note">放课纲、课件和参考资料。</p></div>
+<div class="step done"><span class="n">4</span> <span class="chip">完成</span><h3>选择学习节奏</h3><p class="note">按周出包，还是按 topic。</p></div>
+<div class="step skipped"><span class="n">5</span> <span class="chip">可稍后补</span><h3>确认讲法</h3><p class="note">把你喜欢的讲法整理成教学规范。</p></div>
+<div class="step skipped"><span class="n">6</span> <span class="chip">可稍后补</span><h3>选择工具</h3><p class="note">推荐 Manim、Mathematica、SymPy，也可以说你自己用的工具。</p></div>
+<div class="step skipped"><span class="n">7</span> <span class="chip">可稍后补</span><h3>核对公开课补充</h3><p class="note">找公开课，部署审查员。</p></div>
+<div class="step skipped"><span class="n">8</span> <span class="chip">可稍后补</span><h3>建立学习档案</h3><p class="note">打开学习档案。</p></div>
+</div>
+  </section>
+  <section>
+    <h2 style="margin-bottom:8px">第 01 包</h2>
+    <div class="route cycle"><div class="step done"><span class="n">1</span> <span class="chip">完成</span><h3>新建课程包</h3><p class="note">放 PPT 或说一个 topic，选讲解语言。</p></div>
+<div class="step current"><span class="n">2</span> <span class="chip">进行中</span><h3>确认范围</h3><p class="note">确认这一包学什么。</p></div>
+<div class="step todo"><span class="n">3</span> <span class="chip">未开始</span><h3>备课与审查</h3><p class="note">写教案和练习，两位审查员核对。</p></div>
+<div class="step todo"><span class="n">4</span> <span class="chip">未开始</span><h3>导出课程包</h3><p class="note">导出课程包 ZIP。</p></div>
+<div class="step todo"><span class="n">5</span> <span class="chip">未开始</span><h3>去聊天里上课</h3><p class="note">去 ChatGPT 或 Claude 聊天里上课，下课把记录带回来。</p></div>
+</div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>这一步：确认范围</h2>
+      <p style="margin-top:6px;color:var(--ink-2)">范围对了，后面的教案和审查才有意义。</p>
+      <p style="margin-top:10px"><b>你要做的</b></p><ol><li>告诉我你想从这份材料里学会什么。</li>
+<li>至少一个学习目标。</li>
+</ol>
+      <p style="margin-top:8px"><b>AI 会做的</b></p><ul><li>我会列出目标和出处，等你确认后保存。</li></ul>
+      <div class="gauges"><div class="gauge"><span class="k">时间</span>
+  <svg viewBox="0 0 132 78" role="img" aria-label="时间 5–10 分钟">
+    <defs><linearGradient id="g-time" x1="0" x2="1"><stop offset="0" style="stop-color:var(--ok)"/><stop offset=".55" style="stop-color:var(--warn)"/><stop offset="1" style="stop-color:var(--who)"/></linearGradient></defs>
+    <path d="M 14 66 A 52 52 0 0 1 118 66" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round"/>
+    <path d="M 14 66 A 52 52 0 0 1 118 66" fill="none" stroke="url(#g-time)" stroke-width="8" stroke-linecap="round"/>
+    <g transform="rotate(11.2 66 66)"><line x1="66" y1="66" x2="66" y2="24" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></g>
+    <circle cx="66" cy="66" r="5" fill="var(--ink)"/>
+    <text x="8" y="78" font-size="11" fill="var(--ink-3)">少</text>
+    <text x="124" y="78" font-size="11" fill="var(--ink-3)" text-anchor="end">多</text>
+  </svg><span class="v">5–10 分钟</span>
+</div>
+<div class="gauge"><span class="k">用量</span>
+  <svg viewBox="0 0 132 78" role="img" aria-label="用量 2–5 万 token">
+    <defs><linearGradient id="g-tokens" x1="0" x2="1"><stop offset="0" style="stop-color:var(--ok)"/><stop offset=".55" style="stop-color:var(--warn)"/><stop offset="1" style="stop-color:var(--who)"/></linearGradient></defs>
+    <path d="M 14 66 A 52 52 0 0 1 118 66" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round"/>
+    <path d="M 14 66 A 52 52 0 0 1 118 66" fill="none" stroke="url(#g-tokens)" stroke-width="8" stroke-linecap="round"/>
+    <g transform="rotate(33.5 66 66)"><line x1="66" y1="66" x2="66" y2="24" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></g>
+    <circle cx="66" cy="66" r="5" fill="var(--ink)"/>
+    <text x="8" y="78" font-size="11" fill="var(--ink-3)">少</text>
+    <text x="124" y="78" font-size="11" fill="var(--ink-3)" text-anchor="end">多</text>
+  </svg><span class="v">2–5 万 token</span>
+</div>
+</div>
+      <p class="note" style="margin-top:6px">估算</p>
+    </section>
+    <section class="card">
+      <h2>文件放在哪里</h2>
+      <div class="tree"><span class="">inputs/</span>
+   ├─ syllabus/  <span class="c">课纲或考纲</span>
+   ├─ slides/  <span class="c">每次的 PPT</span>
+   └─ references/  <span class="c">教材、往年题</span>
+<span class="">pedagogy/</span>  <span class="c">教学规范</span>
+<span class="">course.json</span>  <span class="c">课程设置</span>
+<span class="">learner/</span>  <span class="c">学习档案</span>
+<span class="hi">packs/01/</span>  <span class="c">课程包</span></div>
+      <p class="note" style="margin-top:8px">只在你的电脑上，不上传。</p>
+    </section>
+  </div>
+  <section class="card later"><h2>以后要补做</h2><div>确认讲法 · 对 AI 说「继续设置第 5 步」</div>
+<div>选择工具 · 对 AI 说「继续设置第 6 步」</div>
+<div>核对公开课补充 · 对 AI 说「继续设置第 7 步」</div>
+<div>建立学习档案 · 对 AI 说「继续设置第 8 步」</div>
+</section>
+  <p class="note">角色形象来自 CrossPet（github.com/lokicorvus/crosspet），GPT 角色设计 ZipZipPipe，按 CC BY-NC-SA 4.0 使用。</p>
+</div>
+</body>
+</html>
