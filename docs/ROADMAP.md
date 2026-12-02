@@ -74,7 +74,7 @@ Claude Code 和 Codex 都支持 skills（`SKILL.md`）、子代理和 hooks。Ma
 | 2 | Pro 1.0 | `kit.json` 白名单（T-02 ✅） + manifest/SHA-256 + 可复现构建 + tag 触发 Release；完整公式表与章节笔记（Claude 导入）；`TEACHING_SKILL.md`、示范对话、风格测试 ✅（2026-11-24）；维护者用自己一周的课件在 ChatGPT 和 Claude 各试一节（待做）；网站 Pro 下载改指向 Release | T-02 + Claude |
 | 3 | Max 0.1 验收 | 两个审查角色在 Claude Code 与 Codex 真实分派；缺项、错项、待审一律拦截；示例课从安装跑到导出 Lite ZIP；不会编程的同学在 Mac、Windows 各装一次 | Claude + 同学 |
 | 4 | Max 0.2 | 讲法整理：`pedagogy --template/--status/--confirm` 与 skill `max-pedagogy`，七段格式同 TEACHING_SKILL（T-13 ✅）；可选工具：`tools`、`sym-check`（SymPy）、`animate`（Manim）（T-12 ✅）；验收脚本 `scripts/acceptance.py`（T-11 ✅）。待做：模拟学生的风格测试；SymPy / Manim 安装说明在 Mac、Windows 实装核对；`uv.lock` | 进行中 |
-| 5 | 公开 | 发布前审计；仓库改为 Public；skills / 角色 / hooks 打包成插件并上架本仓库的插件市场；网站 Max 页换成真实安装指引 | 维护者决定 |
+| 5 | 公开 | 发布前审计；仓库改为 Public；skills / 角色 / hooks 打包成插件并上架本仓库的插件市场；网站 Max 页换成真实安装指引（✅ 2026-12-02：让自己的 AI 下载仓库，再说「开始 Max」） | 仓库公开：维护者操作 |
 
 ## 内容闸门
 

@@ -6,11 +6,22 @@
 | --- | --- | --- |
 | **Lite** | 直接下载课程包开课。 | ChatGPT 或 Claude 账号 |
 | **Pro** | 我的教学方法，配你自己的课件。Specialised in ECON0010 / ECON0005。 | ChatGPT 或 Claude 会员（用 Project），你从 Moodle 下载的 syllabus 和 slides |
-| **Max** | Build your own：在自己电脑上用 Claude Code 或 Codex，为任何一门课搭私人 AI 助教。 | Claude Code 或 Codex、Python 3.9+、git |
+| **Max** | Build your own：在自己电脑上用 Claude Code 或 Codex，为任何一门课搭私人 AI 助教。 | Claude 桌面版里的 Code（Claude Pro）或 Codex（ChatGPT Plus）、Python 3.9+ |
 
 网站：[ECON Commons](https://claude.ai/artifact/RbKSUHmj2rBdfyfyPtrfAp)（Lite 下载、Pro 引导、Max 介绍）。
 
-> **状态：开发中。** Pro 1.0 与 Max 0.1 还没有发布。路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> **状态：** Pro 1.2 已发布（在网站下载）；Max 可以开始用，见下面三步。路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+
+## 开始用 Max · Start Max
+
+1. 装好 Claude 桌面版（用里面的 **Code**）或 Codex。
+2. 新开一个会话，把这段话发给它：
+
+   > 请帮我安装 Max：把 https://github.com/adamzou-08/econ-commons 下载到我的「文稿」文件夹（Windows 是「文档」），文件夹名叫 econ-commons。有 git 就用 git clone；没有 git 就下载这个仓库 main 分支的 ZIP 并解压。完成后告诉我文件夹的完整位置，再提醒我在这个文件夹里新开一个会话，说「开始 Max」。
+
+3. 在 `econ-commons` 文件夹里新开一个会话，说 **开始 Max**。它会带你走一次设置；以后放进课件或说「继续」，就拿到一个课程包，去 ChatGPT 或 Claude 里上课。
+
+In English: install the Claude desktop app (use **Code**) or Codex, ask it to download this repository into a folder named `econ-commons` (git clone, or the main-branch ZIP), then start a new session in that folder and say **Start Max**. Installation details: [macOS](docs/install-macos.md) · [Windows](docs/install-windows.md).
 
 ## 仓库里有什么
 
