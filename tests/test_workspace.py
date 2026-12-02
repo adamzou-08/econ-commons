@@ -1,7 +1,7 @@
 import json
 from fractions import Fraction
 
-from tests._support import ROOT, TemporaryTestCase, cli, example, save
+from tests._support import ROOT, TemporaryTestCase, cli, example, register, report_fixtures, save
 
 
 class WorkspaceTest(TemporaryTestCase):
@@ -47,6 +47,62 @@ class WorkspaceTest(TemporaryTestCase):
 
 
 class ScopeConfirmationTests(TemporaryTestCase):
+    def test_deferred_entries_validate_ids_fields_and_registered_sources(self):
+        home = example(self.temp)
+        path = home / "packs/01/scope.json"
+        scope = json.loads(path.read_bytes())
+        (home / "inputs/references/supplement.md").write_bytes(b"An original reference.\n")
+        register(home, dict(id="Extra", kind="reference", file="references/supplement.md"))
+        item = dict(id="d1", label="Another counting method", refs=[dict(source="Extra", at="2")],
+                    reason="I want to learn this later.")
+        for items, zh, en in (
+            (None, "写成列表", "must be a list"),
+            ([item, item], "编号 d1 重复", "Duplicate ID in deferred (d1)"),
+            ([dict(item, id="T1")], "同时出现在 targets 和 deferred", "ID T1 appears in both targets and deferred"),
+            ([dict(item, label="")], "填写名称", "a nonempty label"),
+            ([dict(item, reason=" \n")], "写明理由", "Give deferred item d1 a reason"),
+            ([dict(item, refs=[dict(source="unknown", at="2")])], "资料（'unknown'）不可用", "unavailable source ('unknown')"),
+            ([dict(item, refs=[dict(source="Extra", at=" ")])], "填写页码或小节", "Give the page or section"),
+        ):
+            with self.subTest(english_error=en):
+                save(path, dict(scope, deferred=items))
+                original = path.read_bytes()
+                invalid = cli("confirm-scope", home)
+                self.assertEqual(invalid.returncode, 1, invalid.stderr)
+                self.assertIn(zh, invalid.stderr)
+                self.assertIn(en, invalid.stderr)
+                self.assertEqual(path.read_bytes(), original)
+        save(path, dict(scope, deferred=[item]))
+        confirmed = cli("confirm-scope", home)
+        self.assertEqual(confirmed.returncode, 0, confirmed.stderr)
+
+    def test_adding_editing_and_removing_deferred_entries_requires_confirmation_and_review(self):
+        home = example(self.temp)
+        path = home / "packs/01/scope.json"
+        scope = json.loads(path.read_bytes())
+        scope["deferred"] = []
+        save(path, scope)
+        report_fixtures(home)  # An explicit empty list is compatible with the old confirmation.
+        item = dict(id="d1", label="Another counting method", refs=[dict(source="outline", at="3")],
+                    reason="Save this for later.")
+        for rows in ([item], [dict(item, reason="I want more practice first.")], []):
+            with self.subTest(deferred=rows):
+                scope = json.loads(path.read_bytes())
+                if rows:
+                    scope["deferred"] = rows
+                else:
+                    del scope["deferred"]
+                save(path, scope)
+                for args in (("check", home), ("request", home, "coverage-check"), ("pack", home)):
+                    stale = cli(*args)
+                    self.assertEqual(stale.returncode, 1, stale.stderr)
+                    self.assertIn("confirm-scope", stale.stderr)
+                confirmed = cli("confirm-scope", home)
+                self.assertEqual(confirmed.returncode, 0, confirmed.stderr)
+                self.assertIn("stale report", cli("check", home).stderr)
+                report_fixtures(home)
+                self.assertEqual(cli("check", home).returncode, 0)
+
     def test_check_needs_a_fresh_confirmation_after_materials_change(self):
         from tutormax.course import select_pack
         from tutormax.workspace import confirm_scope, demo, lesson

@@ -50,6 +50,9 @@ def render_card(result, lang):
     if hint(result, lang):
         lines.append(hint(result, lang))
     lines.append(tr(lang, "card.ai_does", action=result["ai_does"][lang]))
+    deferred = result.get("deferred")
+    if deferred:
+        lines.extend((deferred["summary"][lang], deferred["acknowledgement"][lang]))
     key = OPTIONS.get(step)
     if key and (step != "course" or not (result["workspace"] or result.get("workspaces"))):
         lines.append(tr(lang, "card.options", options=tr(lang, key)))

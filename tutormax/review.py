@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .course import DOCUMENTS, STYLE, demand, nonempty, select_pack, validate_ids
+from .i18n import pair
 from .portable import json_bytes, local_file
 from .workspace import citations, lesson
 
@@ -18,6 +19,8 @@ def template(bundle, role):
                   verdict="pending", unresolved=[], items=rows)
     if role == "coverage-check":
         report["source_checks"] = [{"id": key, "read_range": "", "finding": ""} for key in bundle["primary"]]
+        if bundle["deferred"]:
+            report.update(deferred=[], notes=[])
         for key in bundle["targets"]:
             rows.append(dict(id=key, status="pending", units=[], questions=[], refs=[], evidence=""))
     else:
@@ -33,13 +36,16 @@ def review_request(workspace, role, pack_id=None):
     styles = [name for name in (STYLE, "pedagogy.md") if name in bundle["fingerprints"]]
     report = template(bundle, role)
     report["fingerprints"] = bundle["fingerprints"]
-    return {
+    request = {
         "workspace": str(pack.home), "course_file": "course.json", "pack_id": pack.path.name, "basis": bundle["basis"],
         "scope": (folder / "scope.json").as_posix(), "sources": list(bundle["sources"].values()),
         "source_files": {key: "inputs/" + source["file"] for key, source in bundle["sources"].items()},
         "documents": [(folder / name).as_posix() for name in DOCUMENTS], "pedagogy": styles,
         "instructions": f".claude/agents/{role}.md", "report": report,
     }
+    if role == "coverage-check":
+        request["deferred"] = bundle["deferred"]
+    return request
 
 
 def request_output(workspace, role, output_format, pack_id=None):
@@ -88,6 +94,12 @@ def reviewed(bundle, role, data):
             covered_kinds = {bundle["primary"][src] for src, _ in seen if src in bundle["primary"]}
             demand(set(bundle["primary"].values()).issubset(covered_kinds), f"{key}: partial source coverage")
     if role == "coverage-check":
+        deferred = data.get("deferred", [])
+        deferred_ids = {row["id"] for row in bundle["deferred"]}
+        if not (isinstance(deferred, list)
+                and all(isinstance(key, str) and key in deferred_ids for key in deferred)
+                and len(set(deferred)) == len(deferred)):
+            raise ValueError(" / ".join(pair("review.deferred_ids", role=role)))
         checks = validate_ids(data.get("source_checks"), "source_checks")
         demand(set(checks) == set(bundle["primary"]), "Coverage reviewer must inventory every primary source")
         for key, row in checks.items():

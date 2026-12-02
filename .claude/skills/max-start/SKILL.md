@@ -58,6 +58,8 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
 
 然后运行 `python3 -m tutormax setup local/<课程> --cadence weekly|topic [--exam-date YYYY-MM-DD]`。
 
+如果他在这一步说某项先不学，保留条目的出处和他的原话。第一包进入 `pack_scope` 时，按 `max-continue` 的定范围步骤把这项存进 `scope.json` 的 `deferred`，再原样贴出带暂缓回执的步骤卡片。
+
 ### 5 蒸馏教学风格（`style`，可跳过）
 
 先说清楚：这一步把你喜欢的讲法提炼成一份教学规范，以后每个包都照它写。现成方案已经带了维护者的版本，可以直接用，也可以在它的基础上改。要做就按 `max-pedagogy` 做；不做就 `--skip style`。

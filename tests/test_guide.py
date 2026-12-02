@@ -98,6 +98,66 @@ class GuideTest(TemporaryTestCase):
             catalogue.write_bytes(data)
             self.assertEqual(self.guide()["packs"], [])
 
+    def test_scope_card_and_json_show_deferrals_while_scope_needs_confirmation(self):
+        home = example(self.local)
+        path = home / "packs/01/scope.json"
+        scope = json.loads(path.read_bytes())
+        scope["deferred"] = [dict(id="d1", label="Another\nmethod", refs=[dict(source="outline", at="3")],
+                                  reason="Save this for later.")]
+        save(path, scope)
+        state = self.guide()
+        self.assert_step(state, "pack_scope", stale=True)
+        self.assertEqual(state["changed"], ["scope.json"])
+        self.assertEqual(state["deferred"]["count"], 1)
+        self.assertEqual(state["deferred"]["items"], scope["deferred"])
+        self.assertNotIn("deferred_candidates", state)
+        for lang, count in (("zh", "暂缓 1 项"), ("en", "Deferred items · 1")):
+            card = self.run_cli("next", "--card", "--lang", lang)
+            self.assertEqual(state["deferred"]["summary"][lang], count)
+            self.assertIn(count, card.splitlines())
+            self.assertIn(state["deferred"]["acknowledgement"][lang], card.splitlines())
+            self.assertIn("Another method", card)
+            self.assertNotIn("Save this for later", card)
+            self.assertNotIn(count, self.run_cli("next", "--lang", lang))
+        self.run_cli("confirm-scope", home)
+        self.assert_step(self.guide(), "pack_lesson", "request_reviews")
+        self.assertNotIn("deferred", self.guide())
+        self.assertNotIn("暂缓 1 项", self.run_cli("next", "--card"))
+
+    def test_new_pack_offers_previous_deferrals_with_learner_weak_points(self):
+        home = example(self.local)
+        self.run_cli("setup", home, "--done", "learner")
+        path = home / "packs/01/scope.json"
+        scope = json.loads(path.read_bytes())
+        scope["deferred"] = [dict(id="d1", label="Another method", refs=[dict(source="outline", at="3")],
+                                  reason="Save this for later.")]
+        save(path, scope)
+        self.run_cli("confirm-scope", home)
+        labels = self.temp / "labels.json"
+        labels.write_bytes((ROOT / "tests/fixtures/dialogues/said_understood_then_wrong.json").read_bytes())
+        self.run_cli("ingest", home, labels)
+        original = path.read_bytes()
+        self.run_cli("new-pack", home, "--language", "en")
+        state = self.guide()
+        self.assert_step(state, "pack_scope")
+        self.assertEqual(state["pack_id"], "02")
+        self.assertEqual(state["deferred_candidates"], scope["deferred"])
+        self.assertEqual([row["kc"] for row in state["review_first"]], ["01/U1"])
+        self.assertNotIn("deferred", state)
+        draft = json.loads((home / "packs/02/scope.json").read_bytes())
+        self.assertEqual(draft["targets"], [])
+        self.assertNotIn("deferred", draft)
+        self.assertFalse(draft["confirmed"])
+
+        self.run_cli("new-pack", home, "--language", "en")
+        self.assertNotIn("deferred_candidates", self.guide())
+        self.assertEqual(self.guide("--pack", "02")["deferred_candidates"], scope["deferred"])
+        self.assertEqual(path.read_bytes(), original)
+        path.write_bytes(b"[]")
+        state = self.guide("--pack", "02")
+        self.assert_step(state, "pack_scope")
+        self.assertNotIn("deferred_candidates", state)
+
     def test_environment_first_and_hook_client_forwarded(self):
         example(self.local)
         with patch.dict(os.environ, {"PATH": ""}):

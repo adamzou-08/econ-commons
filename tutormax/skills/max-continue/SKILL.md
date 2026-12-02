@@ -24,14 +24,15 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 ## 2 定范围（`pack_scope`）
 
-1. 只读和这一包有关的部分：syllabus 或考纲的对应小节、这一包的 slides；还有 `next` 的 `review_first`（学习档案算出的薄弱点）。
-2. 给 2–3 个范围选项，每个一行：学什么、大概多长时间、为什么建议它。`review_first` 不为空时，至少一个选项要先复习这些点，并说出原因。最后一项留给「我自己写」。**由他决定**。
+1. 读 syllabus 或考纲的对应小节、这一包的 slides，再看 `next --json` 的 `review_first`（学习档案算出的薄弱点）和 `deferred_candidates`（上一包暂缓的范围项）。
+2. 给 2–3 个范围选项，每个一行，写清学什么、大概多长时间、为什么建议它。`review_first` 不为空时，至少一个选项要先复习这些点，并说出原因。把相关的 `deferred_candidates` 也提给他，等他选了才加入目标。最后一项留给「我自己写」。**由他决定**。
 3. 按选定的范围列目标，编号，每条一句话，注明出处页码或小节，写进这一包 `scope.json` 的 `targets`（每条 `id`、`label`、`refs`）。
    - syllabus 和 slides 都登记了时，每条目标的 `refs` 两类都要写。
    - 自建课程可以对照外校公开课纲补缺口：只作建议，他同意了才加；外校的重点不等于本校考点。
+   - 他明确说某项先不学，就把它写进这一包 `scope.json` 的 `deferred`，填唯一的 `id`、简短的 `label`、已登记资料的 `refs` 和学生原话 `reason`。这项原来在 `targets` 里时，把它移到 `deferred`。保存后重新运行 `next --card`，原样贴出暂缓数量和下一包可以接上的回执。
 4. 他确认后运行 `python3 -m tutormax confirm-scope local/<课程>`。
 
-`next` 显示 `stale`（资料改过）：告诉他哪个文件变了，重新核对目标，再确认一次。
+`next` 显示 `stale` 时，告诉他哪里变了，重新核对资料、目标和暂缓项，再确认一次。
 
 ## 3 写教案和双审（`pack_lesson`）
 

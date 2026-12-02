@@ -5,18 +5,23 @@ from .course import (
     DIRECTORIES, DOCUMENTS, OPTIONAL, PRIMARY, ROOT, STYLE, create_directory, demand, nonempty,
     init, read_object, select_pack, settings, source_registry, validate_ids,
 )
+from .i18n import pair
 from .portable import digest, json_bytes, local_file, local_path, write_atomic
 
 HEADING = re.compile(r"^## (U[1-9]\d*|Q[1-9]\d*)(?=\s|$)", re.MULTILINE)
 
 
 def citations(entries, available, target):
-    demand(isinstance(entries, list), f"{target}: refs must be a list")
+    if not isinstance(entries, list):
+        raise ValueError(" / ".join(pair("scope.refs_list", item=target)))
     result = set()
     for ref in entries:
-        demand(isinstance(ref, dict) and isinstance(ref.get("source"), str) and ref["source"] in available
-               and nonempty(ref.get("at")), f"{target}: supply a known source and page/section")
-        result.add((ref["source"], ref["at"].strip()))
+        source = ref.get("source") if isinstance(ref, dict) else None
+        if not isinstance(source, str) or source not in available:
+            raise ValueError(" / ".join(pair("scope.ref_source", item=target, source=repr(source))))
+        if not nonempty(ref.get("at")):
+            raise ValueError(" / ".join(pair("scope.ref_location", item=target)))
+        result.add((source, ref["at"].strip()))
     return result
 
 
@@ -43,10 +48,28 @@ def selected_sources(pack, scope):
     return sources
 
 
+def scope_entries(pack, scope):
+    """Validate entry IDs and deferral evidence against the course registry."""
+    targets = validate_ids(scope.get("targets"), "targets")
+    deferred = validate_ids(scope.get("deferred", []), "deferred")
+    if not deferred:
+        return targets, []
+    registry = source_registry(pack.course["sources"])
+    for key, row in deferred.items():
+        if key in targets:
+            raise ValueError(" / ".join(pair("scope.deferred_overlap", id=key)))
+        if not nonempty(row.get("label")):
+            raise ValueError(" / ".join(pair("scope.deferred_label", id=key)))
+        if not nonempty(row.get("reason")):
+            raise ValueError(" / ".join(pair("scope.deferred_reason", id=key)))
+        citations(row.get("refs"), registry, key)
+    return targets, list(deferred.values())
+
+
 def scope_inputs(pack, raw_scope, scope):
     demand(isinstance(scope.get("confirmed"), bool), "scope.json confirmed must be true or false")
     sources = selected_sources(pack, scope)
-    targets = validate_ids(scope.get("targets"), "targets")
+    targets, _ = scope_entries(pack, scope)
     demand(targets or not scope["confirmed"], "List at least one confirmed target")
     fingerprints = {"scope.json": digest(raw_scope)}
     primaries = {}
@@ -73,6 +96,9 @@ def confirmation_inputs(scope, sources, fingerprints, *, legacy=False):
     record = {name: value for name, value in fingerprints.items() if name.startswith("inputs/")}
     record["sources"] = digest(json_bytes(list(sources.values())))
     record["targets"] = digest(json_bytes(scope.get("targets")))
+    # Empty and absent deferrals both preserve pre-existing confirmations.
+    if scope.get("deferred", []) != []:
+        record["deferred"] = digest(json_bytes(scope["deferred"]))
     if not legacy:
         record["source_ids"] = digest(json_bytes(scope.get("sources")))
     return record
@@ -109,10 +135,9 @@ def lesson(workspace, pack_id=None):
     demand(scope.get("confirmed") is True, "请先确认范围。 / Confirm the scope with the learner first (confirm-scope).")
     validated = scope_inputs(pack, raw, scope)
     recorded = recorded_confirmation(pack, scope)
-    if not (pack.legacy and pack.path == pack.home and recorded is None):
+    if not (pack.legacy and pack.path == pack.home and recorded is None and not scope.get("deferred")):
         demand(recorded == confirmation_inputs(scope, validated[0], validated[-1], legacy=pack.legacy),
-               "范围确认后材料或目标变了，请重新确认范围（confirm-scope）。 / "
-               "Confirm the current materials and goals with confirm-scope.")
+               " / ".join(pair("scope.reconfirm")))
     return lesson_documents(pack, scope, validated)
 
 
@@ -130,7 +155,8 @@ def lesson_documents(pack, scope, validated_inputs):
     style = "pedagogy.md" if pack.legacy else STYLE
     if local_path(pack.home, style).exists():
         fingerprints[style] = digest(local_file(pack.home, style).read_bytes())
-    return dict(scope=scope, course=pack.course, targets=targets, sources=sources, primary=primaries, basis=basis,
+    return dict(scope=scope, course=pack.course, targets=targets, deferred=scope.get("deferred", []),
+                sources=sources, primary=primaries, basis=basis,
                 contents=contents, anchors=anchors, fingerprints=fingerprints, snapshot=digest(json_bytes(fingerprints)))
 
 

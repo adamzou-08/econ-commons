@@ -35,7 +35,7 @@ def scope_changes(pack, scope, fingerprints=None):
     current = confirmation_inputs(scope, sources, fingerprints, legacy=pack.legacy)
     changed = set(changed_files(previous, current))
     paths = {name for name in changed if name.startswith("inputs/")}
-    if changed.intersection(("source_ids", "targets")):
+    if changed.intersection(("source_ids", "targets", "deferred")):
         paths.add("scope.json")
     if "sources" in changed:
         paths.add("scope.json" if pack.legacy or "source_ids" in changed else "course.json")

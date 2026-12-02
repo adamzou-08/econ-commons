@@ -58,12 +58,12 @@ Claude Code 和 Codex 都支持 skills（`SKILL.md`）、子代理和 hooks。Ma
 
 - Lite 和 Pro 只服务 ECON0010 / ECON0005，可以继续按周组织。
 - Max 要能用于任何课程，包括不按周上的课（例如 A-level）。不加「课程地图」：太重，AI 上下文有限，也不是每门课都整理得出来。
-- **一个工作区 = 一段**：可以是一周、一章、一个考点或一套真题。
+- **Max v1 一个工作区 = 一段**：可以是一周、一章、一个考点或一套真题。v2 的课程主页与课程包见 [Max v2](design/max-v2.md)。
   - 第 4 步先做「这一段学什么」：AI 只读 syllabus / spec（或学生一句话的目标）和上一段的 `carry_over`，提 2–3 个选项（学什么、多长时间、为什么），由学生选、改或自己写，然后写进 `label` 和目标。
   - 开新的一段：`init --continue-from` 带过去课程名、语言、讲法和 syllabus / reference / personal-note，不带 slides；`next` 在第 4 步给出上一段没掌握的单元（`carry_over`），导出后给出开下一段的命令（`next_segment`）。
 - 代码和 skill 不写死课程名：现成方案的选项来自 `pro/catalogue.json`（`next --json` 的 `packs`），`tests/test_course_neutral.py` 拦截 ECON、UCL、Moodle、「本周」这类字样。
 - 落点：[T-10](tasks/T-10.md)；`max-start` 第 2、3、4、7 步和 `max-continue` 已改写。
-- 待定：学生暂缓 syllabus 里某一项时，`scope.json` 还没有正式字段（验收时发现，覆盖审查会因此判 blocked）。
+- [T-22](tasks/T-22.md) 已完成：`scope.json` 可以记录暂缓项，范围审查会核对，下一包定范围时可再选。
 
 ## 里程碑
 

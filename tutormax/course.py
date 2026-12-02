@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from .i18n import LANGS, text
+from .i18n import LANGS, pair, text
 from .packs import load_pack
 from .portable import digest, json_bytes, local_file, local_path, locked_file, reject_link, relative_parts, write_atomic
 
@@ -43,13 +43,17 @@ def nonempty(value):
 
 
 def validate_ids(rows, field):
-    demand(isinstance(rows, list), f"{field} must be a list")
+    if not isinstance(rows, list):
+        raise ValueError(" / ".join(pair("course.id_list", field=field)))
     result = {}
     for row in rows:
-        demand(isinstance(row, dict), f"Invalid item in {field}")
+        if not isinstance(row, dict):
+            raise ValueError(" / ".join(pair("course.id_item", field=field)))
         key = row.get("id")
-        demand(isinstance(key, str) and ID.fullmatch(key), f"Invalid ID in {field}: {key}")
-        demand(key not in result, f"Duplicate ID in {field}: {key}")
+        if not isinstance(key, str) or not ID.fullmatch(key):
+            raise ValueError(" / ".join(pair("course.invalid_id", field=field, id=key)))
+        if key in result:
+            raise ValueError(" / ".join(pair("course.duplicate_id", field=field, id=key)))
         result[key] = row
     return result
 

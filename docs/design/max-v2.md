@@ -118,6 +118,24 @@ local/<课程>/                    课程主页（一门课一个）
 - 按周的课程：`pack_new` 提示「这次是第 N 包，把这一周的课件放进 inputs/slides/」。代码和 skill 里不写「本周」「this week」，`tests/test_course_neutral.py` 会拦。
 - 出包前读学习档案：`next` 在 `pack_scope` 和 `pack_lesson` 带 `review_first`（T-16），主 agent 把这些薄弱点写进 `TEACHER.md` 的开场复习。开场复习用不带 U 编号的二级标题，例如 `## 开场复习`。
 
+### 范围 `scope.json`（schema 1）
+
+`targets` 保存学生选定的学习目标。学生明确选择以后再学的范围项可以记在可选列表 `deferred` 中。每个条目记录名称、出处和暂缓理由。
+
+```json
+{
+  "id": "d1",
+  "label": "比较两种计数方法",
+  "refs": [{"source": "S1", "at": "2.3 节"}],
+  "reason": "我想先把第一种方法练熟。"
+}
+```
+
+- `id` 在本包的 `deferred` 和 `targets` 中合计只能出现一次。`label` 和 `reason` 必须非空。`refs` 是列表，每条引用填写课程已登记的 `source` 和具体页码或小节 `at`。
+- 增加、编辑或移除暂缓项需要重新确认范围。省略 `deferred` 与空列表等价。范围改动也会更新审查快照。
+- 范围审查员在请求的 `deferred` 里核对暂缓项，可在报告的可选 `deferred` 列表中填已核对的 ID。匹配的选定内容算已交代。教案已经涉及该项时可记在 `notes`。其他遗漏仍填入 `unresolved`。
+- `new-pack` 在同一课程里建下一包。`next --json` 到 `pack_scope` 时会把上一包的有效暂缓项放进可选的 `deferred_candidates`，与学习档案的 `review_first` 一起供学生选范围。当前包的暂缓项保存在本包的 `scope.json`，定范围时由 `next --card` 显示数量和回执，`next --json` 同时给出 `deferred` 的数量、条目和双语回执。
+
 ## 7 课程包 ZIP（T-15）
 
 ZIP 放在 `packs/<编号>/exports/`，内容：

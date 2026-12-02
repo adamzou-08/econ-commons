@@ -16,7 +16,7 @@ from .portable import json_bytes, local_path
 from .progress import current_export, review_issues, scope_changes
 from .settings import read_preferences
 from .tools import saved_choices, tool_summary
-from .workspace import confirmation_inputs, lesson_documents, read_scope, recorded_confirmation, scope_inputs
+from .workspace import confirmation_inputs, lesson_documents, read_scope, recorded_confirmation, scope_entries, scope_inputs
 from .trace import read_events, review_first
 
 
@@ -169,6 +169,33 @@ def weak_points(home):
         return []
 
 
+def deferred_state(pack, scope, ids):
+    state = {}
+    try:
+        _, items = scope_entries(pack, scope)
+    except ValueError:
+        items = []  # Scope validation already explains the error in `missing`.
+    if items:
+        count = len(items)
+        labels = [" ".join(row["label"].split()) for row in items]
+        state["deferred"] = dict(
+            count=count, items=items, summary=text("card.deferred_count", count=count),
+            acknowledgement=text("card.deferred_saved", labels=words("、".join(labels), ", ".join(labels))),
+        )
+
+    previous_id = next((key for key in reversed(ids) if int(key) < int(pack.path.name)), None)
+    if previous_id is not None:
+        try:
+            previous = select_pack(pack.home, previous_id, data=pack.course)
+            _, previous_scope = read_scope(previous)
+            _, candidates = scope_entries(previous, previous_scope)
+        except (OSError, ValueError):
+            candidates = []
+        if candidates:
+            state["deferred_candidates"] = candidates
+    return state
+
+
 def feedback_state(home, pack_id):
     try:
         dates = sorted(event["session_date"] for event in read_events(home) if event["pack"] == pack_id)
@@ -252,6 +279,8 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
                         for i, key in enumerate(CYCLE, 1))
         row = dict(result, current=dict(id=step, n=n, sub=sub, status=status), steps=rows,
                    you_do=you, ai_does=ai, missing=list(missing), changed=list(changed), commands=list(commands))
+        if step == "pack_scope":
+            row.update(deferred_state(selected, scope, ids))
         if step in ("pack_scope", "pack_lesson"):
             row["review_first"] = weak_points(home)
             try:

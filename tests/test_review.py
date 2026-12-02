@@ -4,6 +4,49 @@ from tests._support import TemporaryTestCase, cli, example, report_fixtures, sav
 
 
 class ReviewTest(TemporaryTestCase):
+    def test_coverage_accounts_for_recorded_deferrals_and_blocks_other_omissions(self):
+        ws = example(self.temp)
+        scope_file = ws / "packs/01/scope.json"
+        scope = json.loads(scope_file.read_bytes())
+        scope["deferred"] = [
+            dict(id="d1", label="Compare further examples", refs=[dict(source="outline", at="§3")],
+                 reason="I want more time on the first method."),
+            dict(id="d2", label="Read the sample space notation", refs=[dict(source="slides", at="Slide 1")],
+                 reason="We can revisit the notation later."),
+        ]
+        save(scope_file, scope)
+        with (ws / "inputs/syllabus/outline.md").open("a", encoding="utf-8") as outline:
+            outline.write("\n## §3 Further examples\nCompare further examples. Explain the assumptions.\n")
+        result = cli("confirm-scope", ws)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        coverage = json.loads(cli("request", ws, "coverage-check").stdout)
+        self.assertEqual(coverage["deferred"], scope["deferred"])
+        self.assertEqual(coverage["report"]["deferred"], [])
+        self.assertEqual([row["id"] for row in coverage["report"]["items"]], ["T1", "T2"])
+        self.assertNotIn("deferred", json.loads(cli("request", ws, "math-check").stdout))
+
+        report_fixtures(ws)
+        path = ws / "packs/01/reviews/coverage-check.json"
+        report = json.loads(path.read_bytes())
+        del report["deferred"]
+        save(path, report)
+        self.assertEqual(cli("check", ws).returncode, 0)
+        report.update(deferred=["d1", "d2"], notes=["d2 is already taught in U1."])
+        save(path, report)
+        exported = cli("pack", ws)
+        self.assertEqual(exported.returncode, 0, exported.stderr)
+        for invalid in ("d1", ["T1"], ["d1", "d1"], [{}]):
+            with self.subTest(report_deferred=invalid):
+                save(path, dict(report, deferred=invalid))
+                self.assertIn("deferred list", cli("check", ws).stderr)
+
+        report.update(verdict="blocked", unresolved=["§3: Missing explanation of the assumptions."])
+        save(path, report)
+        for action in ("check", "pack"):
+            blocked = cli(action, ws)
+            self.assertEqual(blocked.returncode, 1, blocked.stderr)
+            self.assertIn("coverage-check: unresolved or pending", blocked.stderr)
+
     def test_missing_reports_block_check_and_export(self):
         ws = example(self.temp)
         for cmd in ("check", "pack"):
