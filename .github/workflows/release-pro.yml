@@ -1,11 +1,11 @@
-name: Release Pro
+name: Build Pro kits
 
 on:
   push:
     tags: ["pro-v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-pro-${{ github.ref }}
@@ -24,18 +24,12 @@ jobs:
         run: python3 scripts/privacy_check.py
       - name: Build release and check tag
         run: python3 scripts/build_pro.py --release --tag "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/pro-release"
-      - name: Publish checked assets
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd "$RUNNER_TEMP/pro-release/kits"
-          sha256sum --strict --check SHA256SUMS
-          assets=()
-          while read -r _ filename; do
-            assets+=("$filename")
-          done < SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "ECON Commons Pro ${GITHUB_REF_NAME#pro-v}" \
-            --notes "Pro resource kits and SHA-256 checksums." \
-            "${assets[@]}" SHA256SUMS
+      - name: Check the kits
+        run: cd "$RUNNER_TEMP/pro-release/kits" && sha256sum --strict --check SHA256SUMS
+      # Downloads are published from the econ-commons-packs repository (see docs/pro-release.md),
+      # so this repository's Releases stay about Max.
+      - name: Keep the checked kits
+        uses: actions/upload-artifact@v4
+        with:
+          name: pro-kits-${{ github.ref_name }}
+          path: ${{ runner.temp }}/pro-release/kits/

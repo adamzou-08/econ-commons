@@ -51,7 +51,9 @@ python3 scripts/build_pro.py --release --site-out "../site-static/pro"
 
 ## 打标签并发布
 
-从包含已审核内容的发布提交执行以下命令。版本值取自 `pro/kit.json`。推送标签后，GitHub Actions 核对标签和版本，并上传校验过的四份 ZIP 及 `SHA256SUMS`。
+下载统一放在公开仓库 [econ-commons-packs](https://github.com/adamzou-08/econ-commons-packs/releases)：Pro 每个版本一个 Release（`pro-v<版本>`），旧版本移到 `pro-archive`，Lite 学习包都在固定标签 `lite` 里。本仓库的 Releases 只放 Max。
+
+从包含已审核内容的提交打标签。推送后，GitHub Actions「Build Pro kits」会跑测试和隐私检查、构建并核对四份 ZIP，把它们存成构建产物 `pro-kits-pro-v<版本>`。
 
 ```sh
 version="$(python3 -c 'import json; from pathlib import Path; print(json.loads(Path("pro/kit.json").read_bytes())["version"])')"
@@ -59,7 +61,15 @@ git tag -a "pro-v$version" -m "ECON Commons Pro $version"
 git push origin "pro-v$version"
 ```
 
-在 Actions 中确认 `Release Pro` 执行成功，再去该标签的 Release 检查五份资产。仓库公开后，Release 与网站共用同一批 ZIP 和 `SHA256SUMS`。从同一发布提交、用相同的 `SOURCE_DATE_EPOCH` 设置运行 `--site-out`，并用 Release 的 `SHA256SUMS` 核对网站文件。网站启用 Release 直链时，可用 `build/release.json` 的 `tag` 和 `kits[].path` 的文件名，组成 `<仓库 URL>/releases/download/<tag>/<文件名>`。
+Actions 成功后，把产物发到下载仓库：
+
+```sh
+gh run download --repo adamzou-08/econ-commons --name "pro-kits-pro-v$version" --dir "build/pro-kits-$version"
+gh release create "pro-v$version" --repo adamzou-08/econ-commons-packs --target main --latest \
+  --title "Pro $version · 前置资料包 Starter kits" --notes-file <说明文件> "build/pro-kits-$version"/*
+```
+
+再做两件事：把上一版的四份 ZIP 上传到 `pro-archive`（`gh release upload pro-archive …`）后从旧版 Release 删除；把网站 `site.json` 的 `external_downloads.pro_base` 和文件名换成新版本，重新构建发布网站。
 
 ## 回滚
 

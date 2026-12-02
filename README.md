@@ -1,16 +1,25 @@
+<div align="center">
+
 # ECON Commons
 
-和 AI 助教一起学大一经济学的三种方式 · Three ways to learn with an AI tutor.
+**把每周的课，交给你自己的 AI 助教。**<br>
+Learn each week of class with your own AI tutor.
 
-| 版本 | 是什么 | 你需要 |
-| --- | --- | --- |
-| **Lite** | 直接下载课程包开课。 | ChatGPT 或 Claude 账号 |
-| **Pro** | 我的教学方法，配你自己的课件。Specialised in ECON0010 / ECON0005。 | ChatGPT 或 Claude 会员（用 Project），你从 Moodle 下载的 syllabus 和 slides |
-| **Max** | Build your own：在自己电脑上用 Claude Code 或 Codex，为任何一门课搭私人 AI 助教。 | Claude 桌面版里的 Code（Claude Pro）或 Codex（ChatGPT Plus）、Python 3.9+ |
+[网站 Website](https://claude.ai/artifact/RbKSUHmj2rBdfyfyPtrfAp) · [开始用 Max](#开始用-max--start-max) · [下载 Lite / Pro](https://github.com/adamzou-08/econ-commons-packs/releases) · [路线图 Roadmap](docs/ROADMAP.md)
 
-网站：[ECON Commons](https://claude.ai/artifact/RbKSUHmj2rBdfyfyPtrfAp)（Lite 下载、Pro 引导、Max 介绍）。
+</div>
 
-> **状态：** Pro 1.2 已发布（在网站下载）；Max 可以开始用，见下面三步。路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+## 三个版本 · Three versions
+
+| | 适合谁 | 从哪开始 | 状态 |
+| --- | --- | --- | --- |
+| **Lite** | 想马上开课、跟着每周进度走 | [每周学习包](https://github.com/adamzou-08/econ-commons-packs/releases/tag/lite) | ✅ 现在可用 |
+| **Pro** | 想用自己的 syllabus 和 slides 备课 | [前置资料包](https://github.com/adamzou-08/econ-commons-packs/releases/tag/pro-v1.2.0) | ✅ 1.2.0 |
+| **Max** | 别的课程，或想定制自己的讲法 | 就是这个仓库，见下面三步 | ✅ 0.1.0 |
+
+Lite 和 Pro 只需要 ChatGPT 或 Claude 账号，图文教程在[网站](https://claude.ai/artifact/RbKSUHmj2rBdfyfyPtrfAp)上。Max 需要电脑上的 Claude 桌面版（Code）或 Codex，不需要会编程。
+
+Lite and Pro need only a ChatGPT or Claude account. Max runs on your computer with the Claude desktop app (Code) or Codex.
 
 ## 开始用 Max · Start Max
 
@@ -19,26 +28,31 @@
 
    > 请帮我安装 Max：把 https://github.com/adamzou-08/econ-commons 下载到我的「文稿」文件夹（Windows 是「文档」），文件夹名叫 econ-commons。有 git 就用 git clone；没有 git 就下载这个仓库 main 分支的 ZIP 并解压。完成后告诉我文件夹的完整位置，再提醒我在这个文件夹里新开一个会话，说「开始 Max」。
 
-3. 在 `econ-commons` 文件夹里新开一个会话，说 **开始 Max**。它会带你走一次设置；以后放进课件或说「继续」，就拿到一个课程包，去 ChatGPT 或 Claude 里上课。
+3. 在 `econ-commons` 文件夹里新开一个会话，说 **开始 Max**。
 
-In English: install the Claude desktop app (use **Code**) or Codex, ask it to download this repository into a folder named `econ-commons` (git clone, or the main-branch ZIP), then start a new session in that folder and say **Start Max**. Installation details: [macOS](docs/install-macos.md) · [Windows](docs/install-windows.md).
+In English: install the Claude desktop app (use **Code**) or Codex, ask it to download this repository into a folder named `econ-commons` (git clone, or the main-branch ZIP), then start a new session in that folder and say **Start Max**. Details: [macOS](docs/install-macos.md) · [Windows](docs/install-windows.md).
 
-## 仓库里有什么
+## Max 怎么工作 · How Max works
+
+| 阶段 | 做什么 |
+| --- | --- |
+| **一次设置** | 选课程，放进 syllabus 和 slides，定学习节奏。可选：提炼你喜欢的讲法、装 SymPy / Manim、登记公开课补充、开学习档案。 |
+| **出一个课程包** | 定这一段学什么 → AI 写教案、练习和答案 → 两个独立审查员分别核对范围和数学 → 导出 ZIP。 |
+| **上课** | 把 ZIP 交给 ChatGPT 或 Claude 的新对话，粘开课指令：一条消息讲完一个知识点，先做题，再讲为什么。 |
+| **课后** | 把聊天记录带回来，Max 记下你会了什么、卡在哪里，安排下一段先复习什么。 |
+
+所有进度都存在你电脑上的普通文件里，可以读，也可以改；写课的 AI 不给自己打分。
+
+## 仓库里有什么 · What's here
 
 | 位置 | 内容 |
 | --- | --- |
-| `pro/` | Pro 资源包的源文件：教学方法、公式表、Project 指令、备课 / 范围核对 / 正确性复查指引 |
-| `tutormax/` | Max 工作区命令，通过 `python3 -m tutormax` 运行 |
-| `scripts/` | 维护者工具，包括 Pro 构建、demo 验证和隐私检查 |
-| `.claude/agents/` | Max 的只读审查角色：coverage-check、math-check |
-| `examples/probability/` | 原创示例课（条件概率），用来演示 Max 从范围到导出的全流程 |
-| `docs/` | 路线图、开发任务单、demo 说明 |
-
-在仓库根目录用 Python 3.9 或更新版本查看 Max 命令，无需安装。Run this command from the repository root with Python 3.9 or later. No installation is needed.
-
-~~~sh
-python3 -m tutormax --help
-~~~
+| `tutormax/` | Max 本体：命令（`python3 -m tutormax`）、skills、审查角色、中英文案 |
+| `.claude/` · `.agents/` · `CLAUDE.md` · `AGENTS.md` | Claude Code 与 Codex 的接入文件，由 `tutormax/` 同步生成 |
+| `pro/` | Pro 前置资料包的源文件：讲法、公式表、项目指令、打包工具 |
+| `examples/` | 原创示例课（条件概率），演示从定范围到导出 |
+| `docs/` | 安装说明、设计文档、路线图、开发任务单 |
+| `scripts/` · `tests/` | 维护者工具（Pro 构建、验收、隐私检查）和测试 |
 
 ## 不在仓库里的东西
 

@@ -11,4 +11,4 @@ python3 -m tutormax request local/probability math-check
 
 4. 把各角色真实返回的 report JSON 原样写进 local/probability/reviews/coverage-check.json 和 math-check.json。请求中的 report 是带空栏的模板。缺上下文、额度不足或有疑问时留在待审，并向使用者说明哪一步可续。修订材料后必须为新指纹重新取请求。
 5. 运行 `python3 -m tutormax check local/probability`，随后运行 `python3 -m tutormax pack local/probability`。解开 ZIP 检查 TEACHER.md、PRACTICE.md、ANSWERS.md、COVERAGE.md、manifest.json。核验清单应该逐文件对得上。可在另一份新工作区做两个盲测，分别删去 U2 对「条件概率无定义」的解释和把 Q1 的答案改成 3/4。审查者各自先做题或先列原件目标，之后才对教案。记录实际抓到的问题并把结论反馈给维护者。
-6. 要核对网站对接，阅读 MIGRATION.md。有现成网站工程时用 `python3 scripts/verify.py` 的 `--hub` 参数只读对照。审计反馈按「可以接入」「需要改动」「需要产品决策」写清文件和复现步骤。
+6. 要核对网站对接，阅读 [docs/migration.md](../migration.md)。有现成网站工程时用 `python3 scripts/verify.py` 的 `--hub` 参数只读对照。审计反馈按「可以接入」「需要改动」「需要产品决策」写清文件和复现步骤。

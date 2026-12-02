@@ -6,7 +6,7 @@
 | --- | --- |
 | [Pro 生成器](../scripts/build_pro.py) | ECON0005 与 ECON0010 各有中、英两种下载。每包十份材料，包括可复制的项目指令、备课指令、两种复查、课程专用讲法、原创例子和公式。两版的启动说明和指令使用所选语言，其余学习文档提供中英对照。 |
 | [Max 原创课例](../examples/probability) | 两个条件概率目标、两段教学、两道练习和单独的答案。Claude Code 可分派覆盖与正确性审查，复跑后导出学生包。 |
-| [网站对接](../scripts/site_bridge.py) | 沿用 study-hub 的课程编号、翻译字段、阅读器和下载目录。接入点与可供 GitHub 使用的材料见 [迁移说明](../MIGRATION.md)。 |
+| [网站对接](../scripts/site_bridge.py) | 沿用 study-hub 的课程编号、翻译字段、阅读器和下载目录。接入点与可供 GitHub 使用的材料见 [迁移说明](migration.md)。 |
 
 ## 本地试跑
 
