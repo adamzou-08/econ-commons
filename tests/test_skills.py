@@ -55,11 +55,11 @@ class SkillCommandTest(unittest.TestCase):
         self.assertGreater(seen, 20)
         self.assertEqual(problems, [])
 
-    def test_the_ai_never_authors_the_panel_or_cards(self):
+    def test_the_ai_never_authors_pages_or_cards(self):
         start = (ROOT / "tutormax/skills/max-start/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("next --card", start)
         self.assertIn("原样", start)
-        self.assertIn("面板只能由这个命令生成", start)
+        self.assertIn("全程只在对话里进行", start)
         authoring = re.compile(r"(自己|手动)(写|画|生成)[^。\n]{0,8}(面板|卡片|HTML)|edit setup-panel|写一个面板")
         for path in DOCS:
             text = path.read_text(encoding="utf-8")

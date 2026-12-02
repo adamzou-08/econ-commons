@@ -15,7 +15,7 @@ tutormax = "tutormax.cli:main"
 packages = ["tutormax"]
 
 [tool.setuptools.package-data]
-tutormax = ["locales/*.json", "assets/pets/*", "templates/*.html", "templates/*.css", "skills/*/SKILL.md", "agents/*.md", "hooks.json", "run_hook.*"]
+tutormax = ["locales/*.json", "skills/*/SKILL.md", "agents/*.md", "hooks.json", "run_hook.*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "tutormax.__version__"}

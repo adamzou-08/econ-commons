@@ -5,7 +5,7 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 # 继续 Max：出包和课后回流
 
-遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --json`，一次只问一件事，讲人话，命令由你运行。出包循环的每一步也按 `max-start` 的顺序做：贴出 `next --card` 的卡片 → 马上用可点的选项提问 → 按回答执行 → 刷新面板。设置面板随时可以用 `python3 -m tutormax ui local/<课程> --open` 再打开，但设置做完以后不是必须的。
+遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --json`，一次只问一件事，讲人话，命令由你运行。出包循环的每一步也按 `max-start` 的顺序做：贴出 `next --card` 的卡片 → 马上用可点的选项提问 → 按回答执行。
 
 ## 0 先看现在在哪
 
@@ -94,4 +94,3 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 3. 改完用白话告诉他改了什么、从哪一包开始生效。命令会打印新的步骤卡片，原样贴出。
 4. 他也可以自己改 `course.json` 或 `preferences.md`；下一条命令会检查，有错就照提示帮他改回。
-5. 想看设置面板：运行 `python3 -m tutormax ui local/<课程> --open`。

@@ -102,7 +102,7 @@ class StyleWorkflowTest(TemporaryTestCase):
         self.assertEqual(replacement["status"], "todo")
         self.assertEqual(note.read_bytes(), b"A complete note")
 
-    def test_three_of_seven_on_the_cli_card_and_panel_before_and_after_skip(self):
+    def test_three_of_seven_on_the_cli_and_card_before_and_after_skip(self):
         ready_setup(self.home, skip=False)
         for i in range(7):
             (self.inputs / f"talk-{i}.vtt").write_bytes(b"Synthetic transcript")
@@ -122,11 +122,6 @@ class StyleWorkflowTest(TemporaryTestCase):
             if not skipped:
                 self.assertIn("风格蒸馏 3/7", self.run_cli("next", self.home, "--lang", "zh").stdout)
                 self.assertIn("3/7", self.run_cli("next", "--card", self.home, "--lang", "en").stdout)
-            for lang, expected in (("en", "Later" if skipped else "In progress"),
-                                   ("zh", "可稍后补" if skipped else "进行中")):
-                self.run_cli("ui", self.home, "--lang", lang)
-                panel = (self.home / "setup-panel.html").read_text(encoding="utf-8")
-                self.assertIn(f'{expected} · 3/7</span>', panel)
         (self.home / rows[0]["note"]).unlink()
         state = json.loads(self.run_cli("next", self.home, "--json").stdout)
         self.assertEqual(state["pedagogy"]["distill"]["done"], 2)

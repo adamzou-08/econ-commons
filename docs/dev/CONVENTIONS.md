@@ -7,7 +7,7 @@ Claude 和 GPT 都按这份约定写和读。新的任务单和报告必须照�
 | 写什么 | 用什么语言 |
 | --- | --- |
 | 代码、标识符、注释、docstring、提交信息、测试名 | English |
-| 学生会读到的文字（命令输出、错误提示、面板、步骤卡片） | 只放在 `tutormax/locales/zh.json` 和 `en.json`，代码按键取用（`tutormax/i18n.py` 的 `tr` / `text` / `pair`） |
+| 学生会读到的文字（命令输出、错误提示、步骤卡片） | 只放在 `tutormax/locales/zh.json` 和 `en.json`，代码按键取用（`tutormax/i18n.py` 的 `tr` / `text` / `pair`） |
 | 任务单、报告、设计文档 | 中文（维护者读）；代码里的名字、命令、字段用反引号，保持 English |
 | skill（`tutormax/skills/*/SKILL.md`） | 中文；它们是写给 AI 的指令，AI 用学生的语言跟学生说话 |
 
@@ -47,7 +47,6 @@ Claude 和 GPT 都按这份约定写和读。新的任务单和报告必须照�
 | 掌握程度 | mastery | `p`、`p_now`（`trace.py`） | BKT 算出的概率；`p_now` 已计入遗忘 |
 | 薄弱点 | weak point | `weak`、`review_first` | 掌握低于 0.6 或到了复习日期的知识点 |
 | 学生偏好 | preferences | `preferences.md` | 没有对应设置的要求，例如「讲慢一点」 |
-| 设置面板 | setup panel | `tutormax ui`、`setup-panel.html` | 程序生成的本地页面：路线、这一步、表盘、文件位置 |
 | 步骤卡片 | step card | `next --card` | 程序生成的聊天卡片，AI 原样贴出 |
 | 主 agent | main agent | — | Claude Code 或 Codex 里带学生走流程的 AI |
 | 上课 AI | teaching chat | — | ChatGPT 或 Claude 聊天里上课的 AI |
@@ -95,7 +94,6 @@ Claude 和 GPT 都按这份约定写和读。新的任务单和报告必须照�
 | `workspace.py` | 一个包的范围、引用、快照输入 | 写课程设置 |
 | `guide.py` | 由文件推出当前步骤（`next`） | 写任何文件 |
 | `card.py` | 步骤卡片文字 | 推导状态（只用 `guide` 的结果） |
-| `ui.py` + `templates/` | 设置面板 HTML | 推导状态、联网 |
 | `i18n.py` + `locales/` | 学生会读到的文字 | 业务逻辑 |
 | `review.py`、`progress.py` | 审查请求与校验、导出清单、门禁证据 | 改教案 |
 | `pack.py`、`chatpack.py` | 导出 ZIP、开课指令与课后报告格式 | 带出 `inputs/`、`learner/` |
@@ -125,7 +123,7 @@ Claude 和 GPT 都按这份约定写和读。新的任务单和报告必须照�
 - 只用 Python 标准库；兼容 Python 3.9（macOS 自带的 `/usr/bin/python3`）。
 - 输出确定：同样的输入，输出逐字节相同；不写时间戳和随机数，除非那就是要记的数据。
 - 错误提示走语言文件，白话，说清楚错在哪、怎么改；不让 Python 报错栈出现在学生面前。
-- 面板、步骤卡片这类给学生看的页面和文字由代码和模板生成，AI 不手写 HTML。
+- 步骤卡片这类给学生看的文字由代码生成，AI 不手写。Max 全程在对话里进行，不打开本地网页（2026-12-02 起取消了设置面板）。
 - 路径一律经过 `portable.local_path` / `local_file`，拒绝 symlink 和越界路径；外部输入当作不可信。
 - 新功能和测试一起交；不删审查门禁相关的已有断言。
 - 提交前：两个 Python 版本全部测试、`python3 scripts/privacy_check.py`、`python3 -m tutormax sync --check`、`python3 scripts/acceptance.py`。

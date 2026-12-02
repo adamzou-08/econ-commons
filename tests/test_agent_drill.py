@@ -32,8 +32,8 @@ class DrillParsingTest(unittest.TestCase):
         self.assertEqual(drill.cost(stream), 0.12)
 
     def test_flags_commands_and_paths_shown_to_the_student(self):
-        texts = ["运行 `python3 -m tutormax ui local/drill --open`", "文件在 inputs/syllabus/ 里", "第 6/8 步 · 选择工具"]
-        self.assertEqual(drill.mechanics_shown(texts), ["--open", "inputs/", "local/", "python3 -m", "tutormax"])
+        texts = ["运行 `python3 -m tutormax next local/drill --card`", "文件在 inputs/syllabus/ 里", "第 6/8 步 · 选择工具"]
+        self.assertEqual(drill.mechanics_shown(texts), ["--card", "inputs/", "local/", "python3 -m", "tutormax"])
         self.assertEqual(drill.mechanics_shown(["选 Manim 还是先跳过？"]), [])
 
     def test_scenarios_and_routing_cover_the_plan(self):

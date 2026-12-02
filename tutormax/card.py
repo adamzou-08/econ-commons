@@ -1,4 +1,4 @@
-"""Render a chat card from the same derived steps as the setup panel."""
+"""Render the step card the AI pastes into the chat, from the steps `next` derives."""
 from .guide import CYCLE, SETUP, TITLES
 from .i18n import tr
 

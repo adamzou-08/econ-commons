@@ -1,4 +1,4 @@
-"""Step cards and the setup panel come from code, identically every time; settings stay editable."""
+"""Step cards come from code, identically every time; settings stay editable."""
 import json
 import os
 import re
@@ -37,16 +37,10 @@ class Repo(TemporaryTestCase):
         self.run_ok("setup", name, "--skip", "style")
         return name
 
-    def panel(self, *args):
-        self.run_ok("ui", *args)
-        name = (self.temp / args[0] / "setup-panel.html") if args and not args[0].startswith("-") else self.temp / "local/setup-panel.html"
-        return name.read_bytes()
-
 
 class SnapshotTest(Repo):
     def check(self, name, data):
         text = data.decode("utf-8") if isinstance(data, bytes) else data
-        text = re.sub(r"data:image/webp;base64,[A-Za-z0-9+/=]+", "data:image/webp;base64,<image>", text)
         text = text.replace(self.temp.as_posix(), "<repo>")
         path = SNAPSHOTS / name
         if UPDATE or not path.exists():
@@ -65,16 +59,13 @@ class SnapshotTest(Repo):
         shutil.copytree(self.temp / "examples/probability", self.temp / "local/old")
         yield "migrate", ("local/old",)
 
-    def test_cards_and_panels_match_snapshots_and_repeat_byte_for_byte(self):
+    def test_cards_match_snapshots_and_repeat_byte_for_byte(self):
         for state, args in self.states():
             with self.subTest(state=state):
                 for lang in ("zh", "en"):
                     card = self.run_ok("next", "--card", "--lang", lang, *args)
                     self.assertEqual(card, self.run_ok("next", "--card", "--lang", lang, *args))
                     self.check(f"{state}.card.{lang}.txt", card)
-                first = self.panel(*args, "--lang", "zh")
-                self.assertEqual(first, self.panel(*args, "--lang", "zh"))
-                self.check(f"{state}.panel.zh.html", first)
 
     def test_learner_never_sees_commands_paths_or_shell(self):
         mechanics = re.compile(r"tutormax|inputs/|local/|packs/|course\.json|scope\.json|python|\.md\b|\.json\b|--\w|`|\$ |\|\s*\w+ ")
@@ -83,15 +74,6 @@ class SnapshotTest(Repo):
                 with self.subTest(state=state, lang=lang):
                     card = self.run_ok("next", "--card", "--lang", lang, *args)
                     self.assertIsNone(mechanics.search(card), card)
-                    html = self.panel(*args, "--lang", lang).decode("utf-8")
-                    visible = re.sub(r"<style>.*?</style>|<[^>]+>", " ", html, flags=re.S)
-                    self.assertIsNone(mechanics.search(visible), mechanics.search(visible))
-
-    def test_panel_uses_the_bundled_template_and_no_network(self):
-        html = self.panel("--lang", "en").decode("utf-8")
-        self.assertEqual(re.findall(r'(?:src|href)="https?:', html), [])
-        self.assertTrue((ROOT / "tutormax/templates/panel.html").is_file())
-        self.assertNotRegex(html, r"\b20\d\d-\d\d-\d\dT\d\d:")  # no timestamps
 
 
 class SettingsTest(Repo):
