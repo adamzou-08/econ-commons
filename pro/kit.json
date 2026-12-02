@@ -310,42 +310,82 @@
     },
     {
       "course": "common",
-      "language": "both",
+      "language": "zh",
       "names": {
-        "en": "02_WORKFLOW.md",
-        "zh": "02_WORKFLOW.md"
+        "en": "02_prepare.md",
+        "zh": "02_备课流程.md"
       },
       "purpose": {
-        "en": "Describe how to prepare, teach and resume a lesson.",
-        "zh": "说明备课、授课和恢复课程的流程。"
+        "en": "How each week goes from uploaded course files to a finished lesson-pack ZIP: scope check, lesson, practice, source pages, packing.",
+        "zh": "说明每周怎样从上传课件一路做到课程包 ZIP：先核对范围，再写教案、练习和原件附录，最后打包。"
       },
       "site": {
         "asset": "workflow.md",
-        "en": "Teaching workflow",
+        "en": "Preparation workflow",
         "kind": "doc",
-        "zh": "授课流程"
+        "zh": "备课流程"
       },
       "source": "common/workflow.md",
       "status": "ready"
     },
     {
       "course": "common",
-      "language": "both",
+      "language": "en",
       "names": {
-        "en": "03_prepare.md",
-        "zh": "03_备课.md"
+        "en": "02_prepare.md",
+        "zh": "02_备课流程.md"
       },
       "purpose": {
-        "en": "Provide the prompt for inventorying materials and agreeing lesson scope.",
-        "zh": "提供盘点材料并确认授课范围的备课指令。"
+        "en": "How each week goes from uploaded course files to a finished lesson-pack ZIP: scope check, lesson, practice, source pages, packing.",
+        "zh": "说明每周怎样从上传课件一路做到课程包 ZIP：先核对范围，再写教案、练习和原件附录，最后打包。"
       },
       "site": {
-        "asset": "prepare.md",
-        "en": "Prepare",
-        "kind": "prompt",
-        "zh": "备课"
+        "asset": "workflow-en.md",
+        "en": "Preparation workflow",
+        "kind": "doc",
+        "zh": "备课流程"
       },
-      "source": "common/prepare.md",
+      "source": "common/workflow.en.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "zh",
+      "names": {
+        "en": "03_pack-tool.md",
+        "zh": "03_打包工具.md"
+      },
+      "purpose": {
+        "en": "The small tool the preparing AI uses to convert notebooks to text, cut out AMET pages and check and assemble the lesson-pack ZIP (code and usage).",
+        "zh": "备课的 AI 用来把 notebook 转成文字、切出 AMET 对应页、检查并组装课程包 ZIP 的小工具（代码和用法）。"
+      },
+      "site": {
+        "asset": "pack-tool.md",
+        "en": "Pack tool",
+        "kind": "tool",
+        "zh": "打包工具"
+      },
+      "source": "common/pack-tool.zh.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "en",
+      "names": {
+        "en": "03_pack-tool.md",
+        "zh": "03_打包工具.md"
+      },
+      "purpose": {
+        "en": "The small tool the preparing AI uses to convert notebooks to text, cut out AMET pages and check and assemble the lesson-pack ZIP (code and usage).",
+        "zh": "备课的 AI 用来把 notebook 转成文字、切出 AMET 对应页、检查并组装课程包 ZIP 的小工具（代码和用法）。"
+      },
+      "site": {
+        "asset": "pack-tool-en.md",
+        "en": "Pack tool",
+        "kind": "tool",
+        "zh": "打包工具"
+      },
+      "source": "common/pack-tool.en.md",
       "status": "ready"
     },
     {
@@ -356,8 +396,8 @@
         "zh": "04_范围核对.md"
       },
       "purpose": {
-        "en": "Provide the prompt for independently checking lesson and practice coverage.",
-        "zh": "提供独立核对授课和练习覆盖范围的指令。"
+        "en": "Optional: provide the prompt for independently checking lesson and practice coverage.",
+        "zh": "可选：提供独立核对授课和练习覆盖范围的指令。"
       },
       "site": {
         "asset": "coverage.md",
@@ -376,8 +416,8 @@
         "zh": "05_正确性复查.md"
       },
       "purpose": {
-        "en": "Provide the prompt for independently solving problems and comparing results.",
-        "zh": "提供独立复算并比对结果的指令。"
+        "en": "Optional: provide the prompt for independently solving problems and comparing results.",
+        "zh": "可选：提供独立复算并比对结果的指令。"
       },
       "site": {
         "asset": "correctness.md",
@@ -1175,17 +1215,17 @@
         "zh": "12_示范对话.md"
       },
       "purpose": {
-        "zh": "三段上课样板（理解、应试、复习续课），标出每一步用的是哪条教学规则。",
-        "en": "Three sample lessons (understanding, exam practice, review) with each move tagged by its teaching rule (Chinese with English terms)."
+        "en": "Three sample lessons (understanding, exam practice, review) with each move tagged by its teaching rule (Chinese with English terms).",
+        "zh": "三段上课样板（理解、应试、复习续课），标出每一步用的是哪条教学规则。"
       },
-      "source": "common/example-dialogues.md",
-      "status": "ready",
       "site": {
         "asset": "example-dialogues.md",
+        "en": "Sample lessons",
         "kind": "method-doc",
-        "zh": "示范对话",
-        "en": "Sample lessons"
-      }
+        "zh": "示范对话"
+      },
+      "source": "common/example-dialogues.md",
+      "status": "ready"
     },
     {
       "course": "common",
@@ -1196,18 +1236,58 @@
         "zh": "13_教学风格测试.md"
       },
       "purpose": {
-        "zh": "检查 AI 是否按教学规范上课：15 条对话测试和 14 条教案自查清单。",
-        "en": "Check that the AI teaches by the protocol: 15 conversation tests and a 14-point lesson self-check (Chinese with English terms)."
+        "en": "Check that the AI teaches by the protocol: 15 conversation tests and a 14-point lesson self-check (Chinese with English terms).",
+        "zh": "检查 AI 是否按教学规范上课：15 条对话测试和 14 条教案自查清单。"
       },
-      "source": "common/style-tests.md",
-      "status": "ready",
       "site": {
         "asset": "style-tests.md",
+        "en": "Teaching style tests",
         "kind": "method-doc",
-        "zh": "教学风格测试",
-        "en": "Teaching style tests"
-      }
+        "zh": "教学风格测试"
+      },
+      "source": "common/style-tests.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "zh",
+      "names": {
+        "en": "14_my-profile.md",
+        "zh": "14_我的情况.md"
+      },
+      "purpose": {
+        "en": "Optional: note what you already know, where you get stuck and how you like to be taught; the AI reads it before preparing.",
+        "zh": "可选：记下你已经会的、常卡的和喜欢的讲法，备课时 AI 会先读它。"
+      },
+      "site": {
+        "asset": "learner-profile.md",
+        "en": "My profile (template)",
+        "kind": "template",
+        "zh": "我的情况（模板）"
+      },
+      "source": "common/learner-profile.zh.md",
+      "status": "ready"
+    },
+    {
+      "course": "common",
+      "language": "en",
+      "names": {
+        "en": "14_my-profile.md",
+        "zh": "14_我的情况.md"
+      },
+      "purpose": {
+        "en": "Optional: note what you already know, where you get stuck and how you like to be taught; the AI reads it before preparing.",
+        "zh": "可选：记下你已经会的、常卡的和喜欢的讲法，备课时 AI 会先读它。"
+      },
+      "site": {
+        "asset": "learner-profile-en.md",
+        "en": "My profile (template)",
+        "kind": "template",
+        "zh": "我的情况（模板）"
+      },
+      "source": "common/learner-profile.en.md",
+      "status": "ready"
     }
   ],
-  "version": "1.0.0"
+  "version": "1.2.0"
 }

@@ -349,7 +349,7 @@ class ProGateTest(TemporaryTestCase):
 
     def test_markdown_links_to_members_and_code_examples_pass(self):
         markdown = (
-            "[Workflow](../02_WORKFLOW.md#start)\n"
+            "[Skill](../11_TEACHING_SKILL.md#start)\n"
             "[Sample](<my sample(1).md> 'title')\n"
             "[Reference][ref]\n\n[ref]: my%20sample(1).md?view=1\n\n"
             "<a href='../manifest.json'>Manifest</a>\n"

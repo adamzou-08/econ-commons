@@ -59,49 +59,69 @@ def select_catalogue(hub):
 
 
 def readme(course, lang):
+    amet = course["code"] == "ECON0010"
+    weekly = {"zh": "Frank notes（PDF；只有 notebook 时用 .nb）" if amet else "lecture slides ",
+              "en": "Frank's notes (PDF, or the .nb if that is all there is)" if amet else "lecture slides"}
+    own = {"zh": "Moodle 课程页（含每周目标）、syllabus" + ("、AMET.pdf" if amet else ""),
+           "en": "the Moodle course page (with the weekly goals), the syllabus" + (" and AMET.pdf" if amet else "")}
     steps = {
         "zh": (
-            "这个包只需要下载一次，用来配置你的 Project。之后每一周的课，都由你的 AI 根据你自己上传的课件来备。\n\n"
+            "这个包只需要下载一次，用来配置备课用的 Project。配好以后，每周把课件拖进 Project 的新对话，AI 问一句讲解语言，"
+            "就会交给你一个课程包 ZIP；再拿这个 ZIP 去另一个新对话上课。\n\n"
+            "## 配置（一次）\n\n"
             "1. 解压 ZIP。在 ChatGPT 或 Claude 新建一个 Project，把 `01_项目指令.txt` 的内容粘贴到项目指令（Instructions）。\n"
-            "2. 把这些文件放进 Project：`02_WORKFLOW.md`、`06_教学方法/` 里的 5 份、`09_公式表`。\n"
-            "3. 每一周，再上传你自己从 Moodle 下载的 syllabus 和本周 slides。\n"
-            "4. 发送备课指令（网站 Pro 页可以生成）。AI 会按教学方法核对范围，写出这一周的 TEACHER.md 和练习。\n"
-            "5. 新开对话，按 `04_范围核对.md` 和 `05_正确性复查.md` 自查，把结果贴回备课对话让 AI 修改，然后说「开始上课」。\n"
+            "2. 把这些文件传进 Project：`02_备课流程.md`、`03_打包工具.md`、`09_公式表`、`11_TEACHING_SKILL.md`、`12_示范对话.md`、`13_教学风格测试.md`。"
+            "想让 AI 记住你会什么、常卡在哪，再传填了几行的 `14_我的情况.md`。\n"
+            f"3. 再传你自己从 Moodle 下载的资料：{own['zh']}。以后收到 Tutorial Sheet、Problem Set，也陆续传进来。\n\n"
+            "## 每周备课\n\n"
+            f"4. 在 Project 里新开一个对话，把本周的 {weekly['zh']}拖进去，有 Tutorial Sheet 或 Problem Set 一起拖，不用写字。"
+            "AI 先问一句讲解语言，然后交给你一个课程包 ZIP。如果本周的主要内容在文件里找不到，它会停下来告诉你缺哪份文件。\n\n"
+            "## 上课\n\n"
+            "5. 另开一个新对话（在不在 Project 里都行），上传 ZIP，打开里面的 `START.md`，把开课指令粘进去。\n"
         ),
         "en": (
-            "Download this kit once to set up your Project. Every week after that, your AI prepares the lesson from the course files you upload yourself.\n\n"
+            "Download this kit once to set up a Project for preparing lessons. After that, each week you drop the course files into a new chat in the Project; "
+            "the AI asks which teaching language you want and gives you a lesson-pack ZIP. You then take the ZIP to another new chat for the lesson.\n\n"
+            "## Set up (once)\n\n"
             "1. Extract the ZIP. Create a Project in ChatGPT or Claude and paste `01_project-instructions.txt` into its instructions.\n"
-            "2. Add these files to the Project: `02_WORKFLOW.md`, the five files in `06_methods/` and the `09_formula-sheet`.\n"
-            "3. Each week, also upload the syllabus and this week's slides you downloaded from Moodle.\n"
-            "4. Send the preparation prompt (the Pro page on the website builds it). The AI follows the teaching method to check scope and write that week's TEACHER.md and practice.\n"
-            "5. In a new chat, self-check with `04_coverage.md` and `05_correctness.md`, paste the results back so the AI can revise, then say \"start the lesson\".\n"
+            "2. Add these files to the Project: `02_prepare.md`, `03_pack-tool.md`, the `09_formula-sheet`, `11_TEACHING_SKILL.md`, `12_example-dialogues.md` and `13_teaching-style-tests.md`. "
+            "If you want the AI to remember what you know and where you get stuck, also add `14_my-profile.md` with a few lines filled in.\n"
+            f"3. Also add {own['en']}, downloaded by you from Moodle. Add Tutorial Sheets and Problem Sets as you get them.\n\n"
+            "## Each week\n\n"
+            f"4. Open a new chat in the Project and drop in this week's {weekly['en']}, plus any Tutorial Sheet or Problem Set. You don't need to type anything. "
+            "The AI asks which teaching language you want, then gives you a lesson-pack ZIP. If this week's main content is missing from the files, it stops and tells you which file is missing.\n\n"
+            "## The lesson\n\n"
+            "5. Open another new chat (inside the Project or not), upload the ZIP, open `START.md` inside it and paste the start prompt.\n"
         ),
     }
     contents = {
         "zh": (
             "## 包里有什么\n\n"
             "- `01_项目指令.txt`：粘贴到 Project instructions。\n"
-            "- `02_WORKFLOW.md`：备课和上课的流程。\n"
-            "- `03_备课.md`、`04_范围核对.md`、`05_正确性复查.md`：让 AI 备新的一周，再在新对话里自查范围和正确性。\n"
-            "- `06_教学方法/`：讲法总纲、讲解要求、常见困惑与补救、教学案例、视频链接。\n"
-            "- `07_课程说明与原创例子.md`、`08_主题导航.md`。\n"
+            "- `02_备课流程.md`：每周从课件到课程包 ZIP 的流程，备课的 AI 照着做。\n"
+            "- `03_打包工具.md`：一个小工具，用来组装 ZIP、把 notebook 转成文字、切出 AMET 对应页。备课的 AI 会自己运行它。\n"
+            "- `04_范围核对.md`、`05_正确性复查.md`：可选，想再查一遍时在新对话里用。\n"
+            "- `06_教学方法/`、`07_课程说明与原创例子.md`、`08_主题导航.md`、`10_章节笔记/`：参考资料，需要时再传。\n"
             "- `09_公式表`：每条公式带适用条件和出处。\n"
-            "- `10_章节笔记/`：已核对的章节笔记，需要时再上传。\n"
+            "- `11_TEACHING_SKILL.md`：讲法；`12_示范对话.md`：讲法示范；`13_教学风格测试.md`：上课时你可以用它测 AI，备课的 AI 也用它自查。\n"
+            "- `14_我的情况.md`：可选，记下你已经会的和常卡的地方。\n"
             "- `manifest.json`：版本和每个文件的 SHA-256。\n\n"
-            "课程原件（syllabus、slides 等）不在包里，请自己从 Moodle 下载，只在自己的 Project 里使用。\n"
-            "先上传 01–06 和公式表；文件太多时 AI 可能读不全，章节笔记按需再加。\n"
+            "课程原件不在这个包里，请自己从 Moodle 下载，只在自己的 Project 里使用。备课的 AI 会把本周原件和教材对应页放进课程包，"
+            "让讲课的 AI 有据可查；这些只供你自己学习，请不要公开分享。\n"
         ),
         "en": (
             "## What's inside\n\n"
             "- `01_project-instructions.txt`: paste into the Project instructions.\n"
-            "- `02_WORKFLOW.md`: how preparation and lessons work.\n"
-            "- `03_prepare.md`, `04_coverage.md`, `05_correctness.md`: have the AI prepare a new week, then self-check scope and correctness in a fresh chat.\n"
-            "- `06_methods/`: teaching approach, explanation rules, common confusions, teaching cases, video links.\n"
-            "- `07_course-note.md`, `08_topics.md`.\n"
+            "- `02_prepare.md`: how each week goes from course files to a lesson-pack ZIP. The preparing AI follows it.\n"
+            "- `03_pack-tool.md`: a small tool that assembles the ZIP, converts notebooks to text and cuts out the AMET pages. The preparing AI runs it itself.\n"
+            "- `04_coverage.md`, `05_correctness.md`: optional extra checks in a fresh chat.\n"
+            "- `06_methods/`, `07_course-note.md`, `08_topics.md`, `10_chapter-notes/`: reference material; add it when needed.\n"
             "- `09_formula-sheet`: every formula with its conditions and source.\n"
-            "- `10_chapter-notes/`: checked chapter notes; add them when needed.\n"
+            "- `11_TEACHING_SKILL.md`: how to teach; `12_example-dialogues.md`: examples; `13_teaching-style-tests.md`: lines you can use to test the AI in class, which the preparing AI also uses to check itself.\n"
+            "- `14_my-profile.md`: optional; note what you already know and where you get stuck.\n"
             "- `manifest.json`: version and the SHA-256 of every file.\n\n"
-            "Course files (syllabus, slides) are not included. Download them yourself from Moodle and use them only in your own Project.\n"
+            "Course files are not included. Download them yourself from Moodle and use them only in your own Project. The preparing AI puts this week's files and the matching textbook pages "
+            "into the lesson pack so the teaching AI can back up what it says. They are for your own study only; please don't share them publicly.\n"
             "The teaching notes are written in Chinese with English terms; your AI reads them fine, so ask it to teach in English.\n"
         ),
     }
@@ -111,8 +131,8 @@ def readme(course, lang):
 def instructions(course, lang):
     code, title = course["code"], course["title"]
     setup = {
-        "zh": f"担任 {code} · {title} 的助教。先问语言、周次和目标，盘点可读资料，用课程说明核定范围。把应试方法与直觉配对。一次问一个问题，等我回答。把缺页、条件冲突和未核事项列出。结束时留续课记录。",
-        "en": f"Tutor me in {code} · {title}. Ask for my language, week and goals. Inventory readable materials and apply the course source rule. Pair exam method with intuition. Ask one question, wait, and leave a checkpoint. Identify missing pages, conflicting conditions and open questions.",
+        "zh": f"担任 {code} · {title} 的备课助手。我上传本周课件后，先问我讲解语言，再按备课流程一路做到课程包 ZIP，中间不再提问；本周主要内容缺正文时才停下说明。上课在另一个新对话里用 ZIP 进行。",
+        "en": f"Prepare lessons for {code} · {title}. When I upload this week's files, ask my teaching language, then follow the preparation workflow through to a lesson-pack ZIP without further questions; stop only if this week's main content is missing. Lessons happen in a separate new chat using the ZIP.",
     }
     return (setup[lang] + "\n").encode("utf-8")
 
@@ -404,6 +424,8 @@ def add_site_files(cid, course, assets, fragment, files):
         entries.append(item)
         if asset.endswith(".md"):
             reader_id = {"doc": "workflow", "note": "demo-note", "method": "demo-method"}.get(site["kind"], asset[:-3])
+            if site["kind"] == "doc" and entry["language"] == "en":
+                reader_id += "-en"  # the workflow has separate zh and en files since Pro 1.1
             key = f"{course['short']}-{reader_id}"
             if key in fragment["docs"]:
                 raise ValueError(f"Duplicate site reader ID · {key}")
