@@ -38,7 +38,7 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 - **子步 `write_lesson`**：先说「我在写教案，需要几分钟」。
   - 讲法照 `local/<课程>/pedagogy/TEACHING_SKILL.md`（迁移来的旧课程也看 `pedagogy.md`）。
   - `review_first` 不为空时，`TEACHER.md` 开头先写 `## 开场复习`（不带 U 编号）：每个薄弱点一道小题，附依据。
-  - `TEACHER.md` 的单元从 `## U1` 编号；每个单元有应试做法、直觉或图示、一次停下来提问、一道变式题。`PRACTICE.md` 从 `## Q1` 编号，`ANSWERS.md` 与之一一对应。
+  - `TEACHER.md` 的单元从 `## U1` 编号；每个单元按 `TEACHING_SKILL.md` 第 4 段写：开头的具体问题、怎么做（小数字逐步、每一步在干什么）、为什么（教具写在主线那一步：`〔教具 ID〕` 加文件名，下一行「读图」带两个以上具体数）、一般公式、易错点、单元末的诊断题或变式（`U2-v1`）。`PRACTICE.md` 从 `## Q1` 编号，`ANSWERS.md` 与之一一对应。
 - **子步 `request_reviews` / `fix_findings`**：按 `max-review` 做。对他说：「两位审查员会分别独立检查：一位看有没有漏掉课程要求，一位把每道题重新做一遍。」
 - 他选过 Manim、教案里有需要动起来的「看见」块：派动画制作员 `animator`，视频放在这一包的 `media/`。
 - 完成标志：`python3 -m tutormax check local/<课程>` 显示 `PASS`。

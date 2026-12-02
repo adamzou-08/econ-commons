@@ -76,7 +76,7 @@ class ChatPackTest(Repo):
             self.assertTrue({"START.md", "REPORT_FORMAT.md", "TEACHER.md", "PRACTICE.md", "ANSWERS.md", "manifest.json"} <= names)
             self.assertFalse(any(n.startswith(("inputs/", "learner/")) for n in names))
             start = zipped.read("START.md").decode("utf-8")
-            for rule in ("one small step", "Hint 1", "max-report", "bring this whole chat back"):
+            for rule in ("one complete idea per message", "small numbers", "[aid U<unit>·<ID>]", "Hint 1", "max-report", "bring this whole chat back"):
                 self.assertIn(rule, start)
             report = zipped.read("REPORT_FORMAT.md").decode("utf-8")
             example = json.loads(re.search(r"```max-report\n(.*?)\n```", report, re.S).group(1))
