@@ -8,6 +8,9 @@ dynamic = ["version"]
 requires-python = ">=3.9"
 dependencies = []
 
+[project.urls]
+Repository = "https://github.com/adamzou-08/econ-commons"
+
 [project.scripts]
 tutormax = "tutormax.cli:main"
 

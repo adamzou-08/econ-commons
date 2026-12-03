@@ -90,6 +90,12 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
 - 「把 PPT 放进 `inputs/slides/`，或者直接说『讲一下 X』，我就出一个课程包。」
 - 「拿到包以后，到 ChatGPT 或 Claude 的聊天里上课；下课把聊天记录带回来。」
 
+**可选的一小步：给 Max 点个 Star。** 只在他的第一门课配置完成时问一次（`next --json` 里只有这一门课）。先运行 `python3 -m tutormax star` 看一眼，显示已经点过就不用问。否则用可以点的选项问：「如果 Max 帮到了你，愿意去 GitHub 给它点个 Star 吗？这样更多同学能找到它。」选项：「好，去点 ⭐」「先不用」。
+
+- 选「先不用」：说一句「好的」，以后不再提。
+- 选「好」：运行 `python3 -m tutormax star --yes`。电脑上已经登录 GitHub 时它直接点 Star；否则它给出链接和做法，你把链接发给他，说「打开后点右上角的 ☆ Star，要先登录 GitHub」。
+- 不要替他登录 GitHub，也不要问他的账号密码；他没选「好」就不要点 Star。
+
 然后按 `max-continue` 出第一个包。
 
 ## 边界

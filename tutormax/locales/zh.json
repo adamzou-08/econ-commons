@@ -310,5 +310,12 @@
   "ui.step.tools.why": "这几个只是推荐。装了以后，图可以做成动画，答案可以让程序再算一遍。用别的工具也行，不装也能上课。",
   "ui.title_pack": "第 {pack} 包 · {name}",
   "ui.title_setup": "第 {n}/8 步 · {name}",
-  "ui.you_do": "你要做的"
+  "ui.you_do": "你要做的",
+  "star.help": "可选：在 GitHub 上给 Max 点 Star（只看状态；加 --yes 才会点）",
+  "star.yes_help": "学习者同意后才用：已登录 GitHub 就直接点 Star，否则给出链接",
+  "star.unknown": "找不到项目的 GitHub 地址。",
+  "star.already": "已经点过 Star 了，谢谢！",
+  "star.ready": "电脑上已经登录 GitHub：他同意的话，可以直接点 Star。",
+  "star.manual": "打开 {url}，点右上角的 ☆ Star（要先登录 GitHub）。",
+  "star.done": "已点 Star，谢谢！"
 }

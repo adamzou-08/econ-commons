@@ -21,6 +21,7 @@ from .review import ROLES, request_output, verify
 from .settings import add_note, require_recording, set_setting, show_settings
 from .sync import ROOT, sync_command
 from .tools import animate_command, sym_check_command, tools_command
+from .star import star_command
 from .supplements import supplement_command
 from .trace import trace_command
 from .workspace import confirm_scope, demo, lesson
@@ -195,6 +196,8 @@ def main():
     doctor.add_argument("--json", action="store_true")
     doctor.add_argument("--lang", choices=("zh", "en"), default="zh")
     tools_help = "查看可选工具和安装步骤，或保存选择 / See optional tools and installation steps or save your choices"
+    star = sub.add_parser("star", help=help_text("star.help"))
+    star.add_argument("--yes", action="store_true", help=help_text("star.yes_help"))
     tools = sub.add_parser("tools", help=tools_help, description=tools_help)
     tools.add_argument("--workspace", type=Path, metavar="WS", help="保存选择的工作区 / Workspace for your choices")
     choice = tools.add_mutually_exclusive_group()
@@ -232,6 +235,8 @@ def main():
             return doctor_command(ROOT, args.workspace, args.json, args.lang)
         if args.action == "tools":
             return tools_command(args)
+        if args.action == "star":
+            return star_command(ROOT, args.yes)
         if args.action == "sym-check":
             return sym_check_command(args.expr_a, args.expr_b, args.json)
         if args.action == "animate":

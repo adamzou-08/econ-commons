@@ -310,5 +310,12 @@
   "ui.step.tools.why": "These are only suggestions. With them, figures can become animations and answers can be rechecked by a program. Other tools work too, and you can study without any.",
   "ui.title_pack": "Pack {pack} · {name}",
   "ui.title_setup": "Step {n}/8 · {name}",
-  "ui.you_do": "You do"
+  "ui.you_do": "You do",
+  "star.help": "Optional: star Max on GitHub (shows the status; add --yes to star)",
+  "star.yes_help": "Only after the learner agrees: star it if GitHub is signed in, otherwise show the link",
+  "star.unknown": "The project's GitHub address was not found.",
+  "star.already": "Already starred. Thank you!",
+  "star.ready": "GitHub is signed in on this computer: if they agree, it can be starred directly.",
+  "star.manual": "Open {url} and click ☆ Star at the top right (sign in to GitHub first).",
+  "star.done": "Starred. Thank you!"
 }
