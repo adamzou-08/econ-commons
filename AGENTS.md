@@ -15,6 +15,7 @@ Max 是 ECON Commons 的本地课程助手。第一次用时，带学习者走�
 - 当前在哪一步，每次都用 `python3 -m tutormax next` 重新推算。不要跳步，不要凭记忆。Windows 上如果没有 `python3`，就用 `py -3 -X utf8 -m tutormax`。
 - 规则由命令行强制执行：`check` 和 `pack` 会拦下缺项、错项和待审内容。
 - 学习者的课件和工作区放在 `local/`，只留在本机，不提交，不上传。
+- 会话不是在这个文件夹里开的（比如你刚帮他把 Max 下载下来）：按 [START_HERE.md](START_HERE.md) 做，不要让他新开会话。
 
 ## 未加载时的替代做法
 

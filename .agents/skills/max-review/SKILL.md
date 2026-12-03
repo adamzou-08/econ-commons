@@ -17,7 +17,7 @@ description: 教案写好后需要独立审查，或学习者要求「审查」�
    python3 -m tutormax request local/<ws> math-check
    ```
 2. **分派**。
-   - **Claude Code**：用 Agent 工具并行派出两个项目角色，`coverage-check` 和 `math-check`，定义在 `.claude/agents/`。每个角色只给三样东西：它自己的请求、工作区路径、一个本次分派标识（例如 `cov-<时间>`、`math-<时间>`）。
+   - **Claude Code**：用 Agent 工具并行派出两个项目角色，`coverage-check` 和 `math-check`，定义在 `.claude/agents/`。会话不是在 Max 文件夹里开的、这两个角色没有加载时，为每个角色派一个通用子代理，把 `tutormax/agents/<角色>.md` 的全文作为它的说明。每个角色只给三样东西：它自己的请求、工作区路径、一个本次分派标识（例如 `cov-<时间>`、`math-<时间>`）。
    - **Codex**：项目角色已加载时，按角色分别派发。没有加载时，运行 `python3 -m tutormax request local/<ws> <角色> --codex-command`，再运行它输出的那条 `codex exec -s read-only` 命令。每个角色单独开一个进程。
 3. **保存**。
    - 把每位审查员**真实返回**的 report JSON 原样存到 `local/<ws>/reviews/coverage-check.json` 和 `math-check.json`。不要自己补写，也不要改动结论。

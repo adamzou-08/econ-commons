@@ -15,7 +15,7 @@ Learn each week of class with your own AI tutor.
 | --- | --- | --- | --- |
 | **Lite** | 想马上开课、跟着每周进度走 | [每周学习包](https://github.com/adamzou-08/econ-commons-packs/releases/tag/lite) | ✅ 现在可用 |
 | **Pro** | 想用自己的 syllabus 和 slides 备课 | [前置资料包](https://github.com/adamzou-08/econ-commons-packs/releases/tag/pro-v1.2.0) | ✅ 1.2.0 |
-| **Max** | 别的课程，或想定制自己的讲法 | 就是这个仓库，见下面三步 | ✅ 0.1.0 |
+| **Max** | 别的课程，或想定制自己的讲法 | 就是这个仓库，发一句话给 AI 就能装好 | ✅ 0.1.0 |
 
 Lite 和 Pro 只需要 ChatGPT 或 Claude 账号，图文教程在[网站](https://claude.ai/artifact/RbKSUHmj2rBdfyfyPtrfAp)上。Max 需要电脑上的 Claude 桌面版（Code）或 Codex，不需要会编程。
 
@@ -23,14 +23,14 @@ Lite and Pro need only a ChatGPT or Claude account. Max runs on your computer wi
 
 ## 开始用 Max · Start Max
 
-1. 装好 Claude 桌面版（用里面的 **Code**）或 Codex。
-2. 新开一个会话，把这段话发给它：
+1. 打开 Claude 桌面版里的 **Code**（或者 Codex），新开一个会话，文件夹用默认的就行。
+2. 把这段话发给它：
 
-   > 请帮我安装 Max：把 https://github.com/adamzou-08/econ-commons 下载到我的「文稿」文件夹（Windows 是「文档」），文件夹名叫 econ-commons。有 git 就用 git clone；没有 git 就下载这个仓库 main 分支的 ZIP 并解压。完成后告诉我文件夹的完整位置，再提醒我在这个文件夹里新开一个会话，说「开始 Max」。
+   > 请帮我安装并开始 Max：在当前文件夹里新建 econ-commons 文件夹，把 https://github.com/adamzou-08/econ-commons 下载进去（有 git 就用 git clone；没有就下载 main 分支的 ZIP 解压）。下载好后不要让我新开对话：读 econ-commons/START_HERE.md，照着它在这个对话里直接带我开始。
 
-3. 在 `econ-commons` 文件夹里新开一个会话，说 **开始 Max**。
+之后它会一步一步问你，你只要回答、遇到权限提示点「允许」。以后回来，在同一个对话里说「继续」。
 
-In English: install the Claude desktop app (use **Code**) or Codex, ask it to download this repository into a folder named `econ-commons` (git clone, or the main-branch ZIP), then start a new session in that folder and say **Start Max**. Details: [macOS](docs/install-macos.md) · [Windows](docs/install-windows.md).
+In English: open **Code** in the Claude desktop app (or Codex), start a session in any folder, and send: *"Please install and start Max for me: create an econ-commons folder here, download https://github.com/adamzou-08/econ-commons into it (git clone if git is available, otherwise the main-branch ZIP), then read econ-commons/START_HERE.md and start right here in this conversation."* Details: [macOS](docs/install-macos.md) · [Windows](docs/install-windows.md).
 
 ## Max 怎么工作 · How Max works
 

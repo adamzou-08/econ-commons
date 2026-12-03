@@ -16,5 +16,6 @@ Max 是 ECON Commons 的本地课程助手。第一次用时，带学习者走�
 - 规则由命令行强制：`check` 和 `pack` 会拦下缺项、错项和待审内容。
 - 审查角色在 `.claude/agents/`，skills 在 `.claude/skills/`。
 - 学习者的课件和工作区放在 `local/`。这个目录只留在本机，不提交，也不上传。
+- 会话不是在这个文件夹里开的（比如你刚帮他把 Max 下载下来）：按 [START_HERE.md](START_HERE.md) 做，不要让他新开会话。
 
 > 维护者与开发者：开发规则见 [docs/dev/CONTRIBUTING.md](docs/dev/CONTRIBUTING.md)，验收步骤见 [docs/dev/ACCEPTANCE.md](docs/dev/ACCEPTANCE.md)。
