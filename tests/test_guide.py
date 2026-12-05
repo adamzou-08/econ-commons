@@ -296,7 +296,7 @@ class GuideTest(TemporaryTestCase):
             (directory / file).write_bytes(f"## {heading} One goal\n".encode())
         waiting = self.guide()
         self.assert_step(waiting, "pack_lesson", "request_reviews")
-        self.assertEqual(len(waiting["commands"]), 2)
+        self.assertEqual(len(waiting["commands"]), len(ROLES))
         self.fill_reviews(ws)
         self.assertIn("PASS learner-goals", self.run_cli("check", ws))
         self.assert_step(self.guide(), "pack_export")

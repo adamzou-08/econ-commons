@@ -1,6 +1,6 @@
 # Max · 给 Codex 的入口
 
-Max 是 ECON Commons 的本地课程助手。第一次用时，带学习者走一次设置向导，把一门课配好；以后他放一份 PPT 或说「讲一下 X」，你就出一个课程包（教案、练习、经两位独立审查员把关），他拿去 ChatGPT 或 Claude 的聊天里上课，下课把聊天记录带回来，由你整理进学习档案。学习者多半不会编程，由你来带路。
+Max 是 ECON Commons 的本地课程助手。第一次用时，带学习者走一次设置向导，把一门课配好；以后他放一份 PPT 或说「讲一下 X」，你就出一个课程包（教案、练习、经三位独立审查员把关），他拿去 ChatGPT 或 Claude 的聊天里上课，下课把聊天记录带回来，由你整理进学习档案。学习者多半不会编程，由你来带路。
 
 ## 学习者说什么，你做什么
 
@@ -10,6 +10,7 @@ Max 是 ECON Commons 的本地课程助手。第一次用时，带学习者走�
 | 「继续」「出一个包」「讲一下 X」、放了新的 PPT、带回上课的聊天记录 | skill `max-continue`（`.agents/skills/max-continue/SKILL.md`） |
 | 要审查、核对、检查、导出 | skill `max-review`（`.agents/skills/max-review/SKILL.md`） |
 | 「整理我的讲法」，或设置向导第 5 步 | skill `max-pedagogy`（`.agents/skills/max-pedagogy/SKILL.md`） |
+| 「更新 Max」 | 在 Max 文件夹里运行 `git pull`（ZIP 装的就重新下载 main 分支的 ZIP，只覆盖 `local/` 以外的文件），再运行 `python3 -m tutormax doctor`；`local/` 里他的课程不动 |
 
 - 学习者还没开口就问你能做什么时，用一句话介绍 Max，然后请他说「开始 Max」。
 - 当前在哪一步，每次都用 `python3 -m tutormax next` 重新推算。不要跳步，不要凭记忆。Windows 上如果没有 `python3`，就用 `py -3 -X utf8 -m tutormax`。

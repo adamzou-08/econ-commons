@@ -47,7 +47,8 @@ SUBTITLES = {
     "request_reviews": text('guide.get_independent_reviews'),
     "fix_findings": text('guide.resolve_review_findings'),
 }
-REVIEW_SUBJECTS = {"coverage-check": text('guide.coverage'), "math-check": text('guide.correctness')}
+REVIEW_SUBJECTS = {"coverage-check": text('guide.coverage'), "math-check": text('guide.correctness'),
+                   "step-check": text('guide.steps')}
 
 
 def command(*args):

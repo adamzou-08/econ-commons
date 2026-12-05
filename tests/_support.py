@@ -88,7 +88,12 @@ def report_fixtures(workspace, templates=None, pack_id=None):
         for i, item in enumerate(report["items"], 1):
             item.update(status="verified", evidence="Synthetic test evidence for " + item["id"])
             if role == "coverage-check":
-                item.update(units=[f"U{i}"], questions=[f"Q{i}"], refs=bundle["targets"][item["id"]]["refs"])
+                refs = bundle["targets"][item["id"]]["refs"]
+                item.update(units=[f"U{i}"], questions=[f"Q{i}"], refs=refs,
+                            claims=[{"unit": f"U{i}", "claim": "Synthetic result", **(refs[0] if refs else {})}])
+        if role == "coverage-check":
+            report["inventory"] = [{**target["refs"][0], "requirement": "Synthetic case", "covered_by": key}
+                                   for key, target in bundle["targets"].items() if target["refs"]]
         for item in report.get("source_checks", []):
             item.update(read_range="sections 1 and 2", finding="Two specified targets in test fixture")
         save(pack.path / "reviews" / f"{role}.json", report)

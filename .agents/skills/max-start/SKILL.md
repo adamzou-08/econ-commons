@@ -17,7 +17,7 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
   1. 运行 `python3 -m tutormax next --card local/<课程>`（还没有课程时省略 `local/<课程>`），把输出**原样**贴给他，一个字都不改。
   2. 紧接着提问，给可以点的选项：Claude Code 用 AskUserQuestion，Codex 列编号选项。选项就是卡片里「选项」那一行；可以跳过的步骤一定有「先跳过」。卡片没有「选项」行时（比如等他放文件），就问一句「好了吗？」，选项是「好了」和「先跳过」（必做的步骤没有「先跳过」）。
   3. 他一回答就马上执行对应的命令，不再追问一遍。
-  - 不需要他做决定的事（检查环境、部署审查员、写教案、双审、导出）直接做完，不要停下来问「可以开始吗」；做完贴下一张卡片。
+  - 不需要他做决定的事（检查环境、部署审查员、写教案、审查、导出）直接做完，不要停下来问「可以开始吗」；做完贴下一张卡片。
   - 学生看到的话里不出现命令、文件路径和文件夹名。这些是你的事。
   - 他问了什么，再用他的语言解释；解释完回到第 2 步。
 - **全程只在对话里进行**：不打开网页或本地页面，也不自己写 HTML 页面给他看。进度看步骤卡片，选择用对话里的选项。
@@ -75,7 +75,7 @@ description: 学习者说「开始 Max」「Start Max」「用 Max 为我的课�
 1. 上网搜这门课相关的公开资源：MIT OCW、其他大学的课纲、公开讲义、免费视频。只列你真正打开过的页面，用一张表写清：是什么、对应他的课哪部分、许可。不能联网时说一句，跳过搜索。
 2. 问他要不要作为补充。要的：`python3 -m tutormax supplement local/<课程> add --title "…" --url https://… --license "…"`。许可允许下载的文件，放进 `inputs/references/` 再 `materials --scan`。要明说：外校的重点不等于本校考点。
 3. 部署子 agent：运行 `python3 -m tutormax sync`。
-   - 默认两个审查员：范围审查员 `coverage-check`、数学复算员 `math-check`；第 6 步选了 Manim，再加动画制作员 `animator`。
+   - 默认三个审查员：范围审查员 `coverage-check`、数学复算员 `math-check`、模拟学生 `step-check`；第 6 步选了 Manim，再加动画制作员 `animator`。
    - Claude Code 里它们生成在 `.claude/agents/`；Codex 里按 `AGENTS.md` 的「未加载时的替代做法」说明怎么用。
 4. 运行 `python3 -m tutormax setup local/<课程> --done supplements`。
 

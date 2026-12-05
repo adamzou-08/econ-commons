@@ -33,7 +33,14 @@ class MigrationTest(TemporaryTestCase):
                                          for r in scope["sources"]]
                 for i, target in enumerate(scope["targets"], 1):
                     rows.append(dict(id=target["id"], status="verified", evidence="Synthetic coverage",
-                                     refs=target["refs"], units=[f"U{i}"], questions=[f"Q{i}"]))
+                                     refs=target["refs"], units=[f"U{i}"], questions=[f"Q{i}"],
+                                     claims=[dict(unit=f"U{i}", claim="Synthetic result", **target["refs"][0])]))
+                data["inventory"] = [dict(**t["refs"][0], requirement="Synthetic case", covered_by=t["id"])
+                                     for t in scope["targets"]]
+            elif role == "step-check":
+                data["gaps"] = []
+                for key in ("U1", "U2"):
+                    rows.append(dict(id=key, status="verified", evidence="Synthetic step check"))
             else:
                 for key in ("U1", "U2", "Q1", "Q2"):
                     rows.append(dict(id=key, status="verified", evidence="Synthetic maths check"))

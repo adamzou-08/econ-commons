@@ -44,7 +44,7 @@ local/<课程>/                    课程主页（一门课一个）
     01/                          课程包，编号两位数递增
       scope.json                 这一包的范围、语言、显示名
       TEACHER.md  PRACTICE.md  ANSWERS.md
-      reviews/                   两份审查报告
+      reviews/                   三份审查报告
       animations/  media/        可选：Manim 场景和视频
       exports/                   导出的 ZIP
       feedback/                  带回的聊天记录和标注文件
@@ -109,7 +109,7 @@ local/<课程>/                    课程主页（一门课一个）
 | --- | --- | --- |
 | `pack_new` | 放 PPT 或说「讲一下 X」；先问这一包的讲解语言 | `new-pack <课程> --language zh\|en [--label …]` |
 | `pack_scope` | 核对这一包的目标和出处 | `confirm-scope <课程>` |
-| `pack_lesson` | 写教案和练习 → 双审 → 处理意见（子步沿用 v1：`write_lesson`、`request_reviews`、`fix_findings`） | `request` / `check` |
+| `pack_lesson` | 写教案和练习 → 三位审查员 → 处理意见（子步沿用 v1：`write_lesson`、`request_reviews`、`fix_findings`） | `request` / `check` |
 | `pack_export` | 导出 ZIP | `pack <课程>` |
 | `pack_teach` | 去聊天里上课；下课后把聊天记录带回 | `ingest` / `trace`（T-16），或直接 `new-pack` 开下一包 |
 

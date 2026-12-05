@@ -87,7 +87,8 @@ class DoctorTest(TemporaryTestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(json.loads(result.stdout)["workspace"], {
             "path": str(workspace), "course_valid": True, "pack_id": "01", "scope_valid": True, "confirmed": True,
-            "missing_reports": ["packs/01/reviews/coverage-check.json", "packs/01/reviews/math-check.json"],
+            "missing_reports": ["packs/01/reviews/coverage-check.json", "packs/01/reviews/math-check.json",
+                                "packs/01/reviews/step-check.json"],
         })
 
         draft = self.temp / "draft"

@@ -31,7 +31,7 @@ class CliTest(TemporaryTestCase):
         check = cli("check", workspace)
         self.assertEqual(check.returncode, 1)
         self.assertEqual(check.stderr, "BLOCKED: Missing file: reviews/coverage-check.json | "
-                                      "Missing file: reviews/math-check.json\n")
+                                      "Missing file: reviews/math-check.json | Missing file: reviews/step-check.json\n")
 
     def test_codex_request_command_preserves_workspace_and_review_template(self):
         workspace = self.temp / "course with 'quote'"
@@ -39,7 +39,7 @@ class CliTest(TemporaryTestCase):
         command = cli("request", workspace, "coverage-check", "--codex-command")
         self.assertEqual(command.returncode, 0, command.stderr)
         prompt_command, _, codex = command.stdout.strip().partition(" | ")
-        self.assertEqual(codex, "codex exec -s read-only --ephemeral -")
+        self.assertEqual(codex, 'codex exec -s read-only --ephemeral -c model_reasoning_effort="medium" -')
         prompt_args = shlex.split(prompt_command)[-7:]
         self.assertEqual(prompt_args, ["request", "--codex-prompt", "--pack", "01", "--", str(workspace), "coverage-check"])
 

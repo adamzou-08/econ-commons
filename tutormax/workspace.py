@@ -9,6 +9,13 @@ from .i18n import pair
 from .portable import digest, json_bytes, local_file, local_path, write_atomic
 
 HEADING = re.compile(r"^## (U[1-9]\d*|Q[1-9]\d*)(?=\s|$)", re.MULTILINE)
+MAX_TARGETS = 4  # small packs: less to read, write and review each time
+EXCERPTS = "SOURCES.md"  # optional verbatim excerpts of the cited passages, read by the writer and reviewers
+# "Not examined / you don't need this" must be backed by a source, or the lesson quietly narrows the course.
+EXCLUSION = re.compile(r"不用会|不需要会|不用掌握|不需要掌握|不用记|不考(?!虑|察)|不会考(?!虑)|不在考试范围|考试不要求|超纲"
+                       r"|not examined|not on the exam|not assessed|won't be (?:tested|examined)|you don't need to (?:know|learn)",
+                       re.IGNORECASE)
+SOURCE_TAG = re.compile(r"〔出处\s*([A-Za-z][\w-]*)[^〕]*〕|\[source\s+([A-Za-z][\w-]*)[^\]]*\]", re.IGNORECASE)
 
 
 def citations(entries, available, target):
@@ -118,6 +125,7 @@ def confirm_scope(workspace, pack_id=None):
         raw, scope = read_scope(pack)
         sources, targets, _, _, hashes = scope_inputs(pack, raw, scope)
         demand(targets, "至少写一个学习目标。 / Add at least one learning target.")
+        demand(len(targets) <= MAX_TARGETS, " / ".join(pair("scope.too_many", count=len(targets), most=MAX_TARGETS)))
         inputs = confirmation_inputs(scope, sources, hashes, legacy=pack.legacy)
         if scope["confirmed"] and recorded_confirmation(pack, scope) == inputs:
             return
@@ -152,12 +160,22 @@ def lesson_documents(pack, scope, validated_inputs):
                f"{file}: use unique '## {prefix}1 …' headings")
         contents[file], anchors[file], fingerprints[file] = data, found, digest(data)
     demand(set(anchors["PRACTICE.md"]) == set(anchors["ANSWERS.md"]), "Practice and answer Q IDs must match")
+    exclusions_have_sources(contents["TEACHER.md"].decode("utf-8"), sources)
+    if local_path(pack.path, EXCERPTS).exists():
+        fingerprints[EXCERPTS] = digest(local_file(pack.path, EXCERPTS).read_bytes())
     style = "pedagogy.md" if pack.legacy else STYLE
     if local_path(pack.home, style).exists():
         fingerprints[style] = digest(local_file(pack.home, style).read_bytes())
     return dict(scope=scope, course=pack.course, targets=targets, deferred=scope.get("deferred", []),
                 sources=sources, primary=primaries, basis=basis,
                 contents=contents, anchors=anchors, fingerprints=fingerprints, snapshot=digest(json_bytes(fingerprints)))
+
+
+def exclusions_have_sources(text, sources):
+    for number, line in enumerate(text.splitlines(), 1):
+        if EXCLUSION.search(line):
+            tagged = {a or b for a, b in SOURCE_TAG.findall(line)}
+            demand(tagged & set(sources), " / ".join(pair("scope.exclusion_source", line=number)))
 
 
 def demo(home):

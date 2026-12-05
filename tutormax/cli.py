@@ -1,5 +1,6 @@
 """管理和备份本地 Max 工作区 / Manage and back up local Max workspaces."""
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from .course import CADENCES, OPTIONAL, SettingsError, course_lock, init, new_pa
 from .doctor import doctor_command
 from .guide import next_command
 from .hooks import hook_command
-from .i18n import LANGS, text, tr
+from .i18n import LANGS, text, tr, pair
 from .ingest import ingest_command
 from .materials import add_command, materials_command
 from .learner import progress_command, record_command
@@ -57,6 +58,15 @@ class RemovedInitOption(argparse.Action):
         if option_string == "--language":
             parser.error("请用 new-pack --language 为每一包选语言。 / Choose the language with new-pack --language.")
         parser.error("请用 new-pack 在同一门课里开下一包。 / Start the next lesson with new-pack.")
+
+
+def stray_exports(pack_dir):
+    """Only `pack` output may reach the learner; flag anything else sitting in exports/."""
+    folder = pack_dir / "exports"
+    if folder.is_dir():
+        for item in sorted(folder.iterdir()):
+            if not re.fullmatch(r"lesson-[0-9a-f]{16}\.zip", item.name):
+                print(" / ".join(pair("check.stray_export", name=item.name)), file=sys.stderr)
 
 
 def help_text(key):
@@ -304,13 +314,15 @@ def main():
                 print("已经是课程主页，无需再次迁移。 / Already a course home. Migration is unnecessary.")
         elif args.action == "demo":
             demo(args.workspace)
-            print(f"示例课程已建好，两份审查待完成 / Demo course created with reviews pending · {args.workspace}")
+            print(f"示例课程已建好，审查待完成 / Demo course created with reviews pending · {args.workspace}")
         elif args.action == "request":
             print(request_output(selected, args.role, args.output_format), end="")
         elif args.action == "check":
+            stray_exports(selected.path)
             bundle = lesson(selected)
             verify(selected.path, bundle)
             print(f"PASS {bundle['basis']} {bundle['snapshot']}")
+            print(" / ".join(pair("check.pass_covers")))
         elif args.action == "pack":
             print(pack(selected))
         elif args.action == "backup":

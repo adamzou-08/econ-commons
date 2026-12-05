@@ -306,7 +306,7 @@
   "ui.step.pack_scope.why": "The lesson and the reviews depend on the scope.",
   "ui.step.pack_teach.why": "Lessons use the chat, not this tool's quota. The transcript updates your learner record.",
   "ui.step.style.why": "Every pack follows it. It uses a lot of tokens, so you can skip it, split it up or do it in a web chat.",
-  "ui.step.supplements.why": "Public courses only supplement your own syllabus. Two reviewers check every pack.",
+  "ui.step.supplements.why": "Public courses only supplement your own syllabus. Three reviewers check every pack.",
   "ui.step.tools.why": "These are only suggestions. With them, figures can become animations and answers can be rechecked by a program. Other tools work too, and you can study without any.",
   "ui.title_pack": "Pack {pack} · {name}",
   "ui.title_setup": "Step {n}/8 · {name}",
@@ -317,5 +317,10 @@
   "star.already": "Already starred. Thank you!",
   "star.ready": "GitHub is signed in on this computer: if they agree, it can be starred directly.",
   "star.manual": "Open {url} and click ☆ Star at the top right (sign in to GitHub first).",
-  "star.done": "Starred. Thank you!"
+  "star.done": "Starred. Thank you!",
+  "scope.too_many": "This pack has {count} targets. A pack holds at most {most}: leave the rest for the next pack or defer them.",
+  "scope.exclusion_source": "TEACHER.md line {line} says something is not examined or not needed, without a source. Add a source tag such as [source S1 p.2], or remove the claim.",
+  "check.pass_covers": "This PASS checked scope (every case in the cited sources maps to a target or a deferral), sources (each result tied to its location), maths (practice and lesson recomputed) and steps (a simulated student redid every line). Not checked: how the lesson goes in class.",
+  "check.stray_export": "{name} in exports/ was not made by pack and has not been reviewed. Don't give it to the learner.",
+  "guide.steps": "step-by-step clarity"
 }

@@ -23,7 +23,7 @@ def role_source(root, role):
     demand(fields.get("name") == role and fields.get("description") and fields.get("read_only") in ("true", "false"),
            f"{path} needs name, description and read_only: true or false")
     demand(fields["read_only"] == "true" or role not in ROLES, f"{path}: reviewers must stay read-only")
-    return fields["description"], body, fields["read_only"] == "true"
+    return fields["description"], body, fields["read_only"] == "true", fields.get("model", "inherit")
 
 
 def quoted(text):
@@ -77,10 +77,10 @@ def config_bytes(path, hooks):
 def generated_files(root):
     files = {}
     for role in AGENTS:
-        description, body, read_only = role_source(root, role)
+        description, body, read_only, model = role_source(root, role)
         tools = "Read, Glob, Grep" if read_only else "Read, Glob, Grep, Write, Edit, Bash"
         claude = (f"---\nname: {role}\ndescription: {quoted(description)}\n"
-                  f"tools: {tools}\nmodel: inherit\n---\n{body}")
+                  f"tools: {tools}\nmodel: {model}\n---\n{body}")
         files[Path(f".claude/agents/{role}.md")] = claude.encode("utf-8")
         files[Path(f".codex/agents/{role}.toml")] = codex_role(role, description, body, read_only).encode("utf-8")
     for name in SKILLS:

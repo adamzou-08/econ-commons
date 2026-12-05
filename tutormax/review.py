@@ -7,10 +7,24 @@ from uuid import uuid4
 
 from .course import DOCUMENTS, STYLE, demand, nonempty, select_pack, validate_ids
 from .i18n import pair
-from .portable import json_bytes, local_file
-from .workspace import citations, lesson
+from .portable import digest, json_bytes, local_file
+from .workspace import EXCERPTS, HEADING, citations, lesson
 
-ROLES = ("coverage-check", "math-check")
+# Scope against the sources, maths, and whether a student can follow every step (a simulated student).
+ROLES = ("coverage-check", "math-check", "step-check")
+
+
+def unit_digests(bundle):
+    """One digest per U / Q section, so a re-review can focus on the sections that changed."""
+    found = {}
+    for file in DOCUMENTS:
+        text = bundle["contents"][file].decode("utf-8")
+        marks = list(HEADING.finditer(text))
+        for i, mark in enumerate(marks):
+            end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+            key = mark.group(1) + (" answer" if file == "ANSWERS.md" else "")
+            found[key] = digest(text[mark.start():end].encode("utf-8"))
+    return found
 
 
 def template(bundle, role):
@@ -19,10 +33,16 @@ def template(bundle, role):
                   verdict="pending", unresolved=[], items=rows)
     if role == "coverage-check":
         report["source_checks"] = [{"id": key, "read_range": "", "finding": ""} for key in bundle["primary"]]
+        # Every case the cited sections teach, each tied to a target or a recorded deferral.
+        report["inventory"] = []
         if bundle["deferred"]:
             report.update(deferred=[], notes=[])
         for key in bundle["targets"]:
-            rows.append(dict(id=key, status="pending", units=[], questions=[], refs=[], evidence=""))
+            rows.append(dict(id=key, status="pending", units=[], questions=[], refs=[], claims=[], evidence=""))
+    elif role == "step-check":
+        report["gaps"] = []
+        for key in bundle["anchors"]["TEACHER.md"]:
+            rows.append(dict(id=key, status="pending", evidence=""))
     else:
         for key in bundle["anchors"]["TEACHER.md"] + bundle["anchors"]["PRACTICE.md"]:
             rows.append(dict(id=key, status="pending", evidence=""))
@@ -36,6 +56,7 @@ def review_request(workspace, role, pack_id=None):
     styles = [name for name in (STYLE, "pedagogy.md") if name in bundle["fingerprints"]]
     report = template(bundle, role)
     report["fingerprints"] = bundle["fingerprints"]
+    report["unit_digests"] = digests = unit_digests(bundle)
     request = {
         "workspace": str(pack.home), "course_file": "course.json", "pack_id": pack.path.name, "basis": bundle["basis"],
         "scope": (folder / "scope.json").as_posix(), "sources": list(bundle["sources"].values()),
@@ -43,9 +64,31 @@ def review_request(workspace, role, pack_id=None):
         "documents": [(folder / name).as_posix() for name in DOCUMENTS], "pedagogy": styles,
         "instructions": f".claude/agents/{role}.md", "report": report,
     }
+    if EXCERPTS in bundle["fingerprints"]:
+        request["excerpts"] = (folder / EXCERPTS).as_posix()
     if role == "coverage-check":
         request["deferred"] = bundle["deferred"]
+    request.update(changes_since_last_review(pack, role, bundle, digests))
     return request
+
+
+def changes_since_last_review(pack, role, bundle, digests):
+    """After a fix, point the reviewer at the sections that changed instead of a full re-read."""
+    try:
+        previous = json.loads(review_path(pack.path, role).read_bytes())
+    except (OSError, ValueError, RecursionError):
+        return {}
+    if not (isinstance(previous, dict) and previous.get("role") == role and previous.get("snapshot") != bundle["snapshot"]
+            and isinstance(previous.get("unit_digests"), dict) and isinstance(previous.get("fingerprints"), dict)):
+        return {}
+    # Scope, sources, excerpts or teaching style changed: everything needs a fresh look.
+    if any(previous["fingerprints"].get(name) != value
+           for name, value in bundle["fingerprints"].items() if name not in DOCUMENTS):
+        return {}
+    old = previous["unit_digests"]
+    changed = [key for key, value in digests.items() if old.get(key) != value]
+    folder = pack.path.relative_to(pack.home)
+    return {"changed_units": changed, "previous_report": (folder / "reviews" / f"{role}.json").as_posix()}
 
 
 def request_output(workspace, role, output_format, pack_id=None):
@@ -54,7 +97,7 @@ def request_output(workspace, role, output_format, pack_id=None):
     if output_format == "codex-command":
         prompt = shlex.join([Path(sys.executable).as_posix(), "-X", "utf8", "-m", "tutormax", "request", "--codex-prompt",
                              "--pack", pack.path.name, "--", str(pack.home), role])
-        return prompt + " | codex exec -s read-only --ephemeral -\n"
+        return prompt + " | codex exec -s read-only --ephemeral -c model_reasoning_effort=\"medium\" -\n"
     data = json_bytes(request).decode("utf-8")
     if output_format == "codex-prompt":
         return (f"Act as the independent {role} reviewer. Read tutormax/agents/{role}.md for your role. "
@@ -93,6 +136,13 @@ def reviewed(bundle, role, data):
             # A dual-source scope requires evidence from both kinds for a verified target.
             covered_kinds = {bundle["primary"][src] for src, _ in seen if src in bundle["primary"]}
             demand(set(bundle["primary"].values()).issubset(covered_kinds), f"{key}: partial source coverage")
+            claims = row.get("claims")
+            demand(isinstance(claims, list) and claims, f"{key}: map each formula or result to the source that supports it")
+            for claim in claims:
+                demand(isinstance(claim, dict) and claim.get("unit") in bundle["anchors"]["TEACHER.md"]
+                       and nonempty(claim.get("claim")), f"{key}: each claim needs a lesson unit and a statement")
+                if bundle["targets"][key]["refs"]:  # goals-only targets have no source to cite
+                    citations([{"source": claim.get("source"), "at": claim.get("at")}], bundle["sources"], key)
     if role == "coverage-check":
         deferred = data.get("deferred", [])
         deferred_ids = {row["id"] for row in bundle["deferred"]}
@@ -100,10 +150,24 @@ def reviewed(bundle, role, data):
                 and all(isinstance(key, str) and key in deferred_ids for key in deferred)
                 and len(set(deferred)) == len(deferred)):
             raise ValueError(" / ".join(pair("review.deferred_ids", role=role)))
+        inventory = data.get("inventory")
+        sourced = {key for key, target in bundle["targets"].items() if target["refs"]}
+        demand(isinstance(inventory, list) and (inventory or not sourced),
+               "coverage-check: inventory every case the cited sections teach")
+        accounted = set(bundle["targets"]) | deferred_ids
+        used = set()
+        for entry in inventory:
+            demand(isinstance(entry, dict) and nonempty(entry.get("requirement")) and entry.get("covered_by") in accounted,
+                   "coverage-check: tie each inventoried case to a target or a deferral; list the rest in unresolved")
+            citations([{"source": entry.get("source"), "at": entry.get("at")}], bundle["sources"], "inventory")
+            used.add(entry["covered_by"])
+        demand(sourced.issubset(used), "coverage-check: inventory the cited sections of every target")
         checks = validate_ids(data.get("source_checks"), "source_checks")
         demand(set(checks) == set(bundle["primary"]), "Coverage reviewer must inventory every primary source")
         for key, row in checks.items():
             demand(nonempty(row.get("read_range")) and nonempty(row.get("finding")), f"{key}: document inspected range and findings")
+    if role == "step-check":
+        demand(data.get("gaps") == [], f"{role}: a student could not follow some steps; fill the gaps and review again")
     return reviewer.strip().casefold()
 
 
@@ -113,7 +177,7 @@ def verify(workspace, bundle):
         try:
             data = json.loads(review_path(workspace, role).read_bytes())
             session = reviewed(bundle, role, data)
-            demand(session not in sessions, "Coverage and correctness need separate reviewer sessions")
+            demand(session not in sessions, "Each review needs its own reviewer session")
             sessions.add(session)
             reports[role] = data
         except (OSError, ValueError, RecursionError) as exc:

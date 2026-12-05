@@ -75,7 +75,7 @@
   "guide.follow_the_setup_instructions": "按提示准备学习环境。",
   "guide.for_pack_put_that_week_s": "这次是第 {number} 包：把这一周的课件拖进对话框，再选讲解语言。",
   "guide.gather_materials": "准备材料",
-  "guide.get_independent_reviews": "请两位审查者核对",
+  "guide.get_independent_reviews": "请三位审查员核对",
   "guide.give_every_exercise_and_its_answer": "练习和答案的题号需要一一对应。",
   "guide.give_me_a_moment_to_prepare": "等我按商定的目标备好这节课。",
   "guide.give_the_zip_from_to_a": "把我给你的课程包传到 ChatGPT 或 Claude 的聊天里上课，下课把聊天记录带回来。",
@@ -306,7 +306,7 @@
   "ui.step.pack_scope.why": "范围对了，后面的教案和审查才有意义。",
   "ui.step.pack_teach.why": "上课在聊天里进行，不用这里的额度。带回记录后 Max 更新学习档案。",
   "ui.step.style.why": "以后每个包都照它写。很费用量，可以先跳过，分几次做，或者在网页聊天里做。",
-  "ui.step.supplements.why": "公开课只作补充，考什么以你的课纲为准。两位审查员会核对每个包。",
+  "ui.step.supplements.why": "公开课只作补充，考什么以你的课纲为准。三位审查员会核对每个包。",
   "ui.step.tools.why": "这几个只是推荐。装了以后，图可以做成动画，答案可以让程序再算一遍。用别的工具也行，不装也能上课。",
   "ui.title_pack": "第 {pack} 包 · {name}",
   "ui.title_setup": "第 {n}/8 步 · {name}",
@@ -317,5 +317,10 @@
   "star.already": "已经点过 Star 了，谢谢！",
   "star.ready": "电脑上已经登录 GitHub：他同意的话，可以直接点 Star。",
   "star.manual": "打开 {url}，点右上角的 ☆ Star（要先登录 GitHub）。",
-  "star.done": "已点 Star，谢谢！"
+  "star.done": "已点 Star，谢谢！",
+  "scope.too_many": "这一包有 {count} 个目标。一包最多 {most} 个：把其余的留到下一包，或者写进暂缓。",
+  "scope.exclusion_source": "TEACHER.md 第 {line} 行说某部分「不考」或「不用会」，但没写出处。加上出处标记，例如 〔出处 S1 p.2〕；找不到依据就删掉这句话。",
+  "check.pass_covers": "这次 PASS 查过：范围（所引原文讲到的每种情形都对上了目标或暂缓项）、出处（每个结论对应原文位置）、计算（练习和教案复算）、跳步（模拟学生逐行重做）。没查：上课时的实际讲解。",
+  "check.stray_export": "exports/ 里的 {name} 不是 pack 导出的，没经过审查，不要交给学生。",
+  "guide.steps": "推导能不能跟上"
 }
