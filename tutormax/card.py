@@ -50,6 +50,8 @@ def render_card(result, lang):
     if hint(result, lang):
         lines.append(hint(result, lang))
     lines.append(tr(lang, "card.ai_does", action=result["ai_does"][lang]))
+    if result.get("style_update"):
+        lines.append(result["style_update"]["prompt"][lang])
     deferred = result.get("deferred")
     if deferred:
         lines.extend((deferred["summary"][lang], deferred["acknowledgement"][lang]))

@@ -245,7 +245,7 @@ class PedagogyTest(TemporaryTestCase):
                                                      total=report["total"], distill=None))
         self.assertEqual(result, initial)
 
-    def test_next_can_reach_teaching_and_keeps_review_invalidation(self):
+    def test_next_keeps_exported_pack_ready_when_a_course_template_is_created(self):
         directory = start_pack(self.workspace)
         path = directory / "scope.json"
         scope = json.loads(path.read_bytes())
@@ -264,7 +264,7 @@ class PedagogyTest(TemporaryTestCase):
         self.assertEqual(result["current"]["id"], "pack_teach")
         self.assertEqual(result["pedagogy"], dict(status="template", filled=0, total=7, distill=None))
         self.report("--template")
-        self.assertEqual(cli("check", self.workspace).returncode, 1)
+        self.assertEqual(cli("check", self.workspace).returncode, 0)
         result = self.summary()
-        self.assertEqual(result["current"]["sub"], "request_reviews")
-        self.assertEqual(result["current"]["status"], "stale")
+        self.assertEqual(result["current"]["id"], "pack_teach")
+        self.assertNotIn("style_update", result)

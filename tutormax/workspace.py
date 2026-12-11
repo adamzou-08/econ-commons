@@ -2,10 +2,11 @@
 import re
 
 from .course import (
-    DIRECTORIES, DOCUMENTS, OPTIONAL, PRIMARY, ROOT, STYLE, create_directory, demand, nonempty,
+    DIRECTORIES, DOCUMENTS, OPTIONAL, PRIMARY, ROOT, STYLE, course_lock, create_directory, demand, nonempty,
     init, read_object, select_pack, settings, source_registry, validate_ids,
 )
 from .i18n import pair
+from .pedagogy import lesson_style
 from .portable import digest, json_bytes, local_file, local_path, write_atomic
 
 HEADING = re.compile(r"^## (U[1-9]\d*|Q[1-9]\d*)(?=\s|$)", re.MULTILINE)
@@ -121,6 +122,13 @@ def recorded_confirmation(pack, scope):
 
 def confirm_scope(workspace, pack_id=None):
     pack = select_pack(workspace, pack_id)
+    if pack.legacy and pack.path == pack.home:
+        return _confirm_scope(pack)
+    with course_lock(pack.home):
+        return _confirm_scope(pack)
+
+
+def _confirm_scope(pack):
     try:
         raw, scope = read_scope(pack)
         sources, targets, _, _, hashes = scope_inputs(pack, raw, scope)
@@ -163,12 +171,13 @@ def lesson_documents(pack, scope, validated_inputs):
     exclusions_have_sources(contents["TEACHER.md"].decode("utf-8"), sources)
     if local_path(pack.path, EXCERPTS).exists():
         fingerprints[EXCERPTS] = digest(local_file(pack.path, EXCERPTS).read_bytes())
-    style = "pedagogy.md" if pack.legacy else STYLE
-    if local_path(pack.home, style).exists():
-        fingerprints[style] = digest(local_file(pack.home, style).read_bytes())
+    style, style_bytes = lesson_style(pack, scope)
+    if style is not None:
+        fingerprints[style] = digest(style_bytes)
     return dict(scope=scope, course=pack.course, targets=targets, deferred=scope.get("deferred", []),
                 sources=sources, primary=primaries, basis=basis,
-                contents=contents, anchors=anchors, fingerprints=fingerprints, snapshot=digest(json_bytes(fingerprints)))
+                contents=contents, anchors=anchors, fingerprints=fingerprints, snapshot=digest(json_bytes(fingerprints)),
+                style_path=style, style_bytes=style_bytes)
 
 
 def exclusions_have_sources(text, sources):

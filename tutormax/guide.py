@@ -13,7 +13,7 @@ from .learner import suggestion_line, teach_summary
 from .packs import catalogue
 from .pedagogy import pedagogy_summary
 from .portable import json_bytes, local_path
-from .progress import current_export, review_issues, scope_changes
+from .progress import current_export, has_export, review_issues, scope_changes
 from .settings import read_preferences
 from .tools import saved_choices, tool_summary
 from .workspace import confirmation_inputs, lesson_documents, read_scope, recorded_confirmation, scope_entries, scope_inputs
@@ -373,7 +373,13 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
         return at("pack_scope", text('guide.check_the_scope_file'),
                   text('guide.i_ll_check_the_scope_again'),
                   missing=[words(scope_error, scope_error)], commands=[cmd("next")])
-    return lesson_step(selected, raw, scope, at, cmd, next_number)
+    result = lesson_step(selected, raw, scope, at, cmd, next_number)
+    version = (data.get("pedagogy_confirmed") or {}).get("sha256")
+    if (version and scope.get("pedagogy_version") and scope["pedagogy_version"] != version
+            and selected.path.name == ids[-1] and not has_export(selected.path)):
+        # Keep this opt-in action out of commands the agent can run as the next step.
+        result["style_update"] = dict(prompt=text("guide.offer_pack_style"), command=cmd("refresh-style"))
+    return result
 
 
 def render(result, languages):
@@ -417,6 +423,8 @@ def render(result, languages):
             if skipped:
                 choices.append((tr(lang, 'guide.skipped')) + ", ".join(skipped))
             output.append((tr(lang, 'guide.setup_complete')) + " · ".join(choices))
+        if result.get("style_update"):
+            output.append(result["style_update"]["prompt"][lang])
         if result.get("learning"):
             output.append(suggestion_line(result["learning"]["next"], lang))
         return output

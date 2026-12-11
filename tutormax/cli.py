@@ -15,7 +15,7 @@ from .ingest import ingest_command
 from .materials import add_command, materials_command
 from .learner import progress_command, record_command
 from .pack import pack
-from .pedagogy import message, pedagogy_command
+from .pedagogy import message, pedagogy_command, refresh_style
 from .portable import local_path
 from .migrate import legacy_pack, migrate
 from .review import ROLES, request_output, verify
@@ -114,6 +114,9 @@ def main():
     new.add_argument("workspace", type=Path)
     new.add_argument("--language", choices=LANGS, help=help_text("settings.new_pack_language_help"))
     new.add_argument("--label")
+    refresh = sub.add_parser("refresh-style", help=help_text("pedagogy.refresh_help"))
+    refresh.add_argument("workspace", type=Path)
+    refresh.add_argument("--pack", required=True, metavar="NN")
     migration = sub.add_parser("migrate", help="迁移旧工作区 / Migrate a v1 workspace")
     migration.add_argument("workspace", type=Path)
     guide = sub.add_parser("next", help="查看接下来要做什么 / See the next step")
@@ -291,6 +294,10 @@ def main():
                 return ingest_command(args.workspace, args.labels, args.pack, args.json, args.lang)
         if args.action == "trace":
             return trace_command(args.workspace, args.as_of, args.json, args.lang)
+        if args.action == "refresh-style":
+            version = refresh_style(args.workspace, args.pack)
+            print(message("pedagogy.refresh_saved", version=version))
+            return 0
         if args.action == "pedagogy":
             return pedagogy_command(args)
         if args.action == "confirm-scope":

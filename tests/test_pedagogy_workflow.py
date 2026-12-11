@@ -10,7 +10,7 @@ from tests._support import TemporaryTestCase, cli, ready_setup, report_fixtures,
 from tutormax.course import DOCUMENTS, IMPORTED_STYLE, STYLE, init
 from tutormax.pedagogy import (
     DEFAULT_STYLE, FORMAT, MANIFEST, MAX_IMPORT_BYTES, SECTIONS, TOKENS_PER_CHAT,
-    confirm, source_details, start_draft,
+    confirm, refresh_style, source_details, start_draft,
 )
 from tutormax.portable import digest, write_atomic
 
@@ -289,22 +289,79 @@ class StyleWorkflowTest(TemporaryTestCase):
         self.run_cli("check", self.home)
         self.assertEqual(self.exported(first), (original_zip, default))
         self.pedagogy("--confirm")
-        for action in ("check", "pack"):
-            blocked = self.run_cli(action, self.home, code=1)
-            for role in ("coverage-check", "math-check"):
-                self.assertIn(role + ": stale", blocked.stderr)
-        self.assertEqual(json.loads(self.run_cli("next", self.home, "--json").stdout)["current"]["status"], "stale")
-        report_fixtures(self.home, pack_id=first.name)
+        self.run_cli("check", self.home)
+        self.assertNotIn("style_update", json.loads(self.run_cli("next", self.home, "--json").stdout))
+        self.run_cli("refresh-style", self.home, "--pack", first.name, code=1)
+        self.assert_request_style(first, default)
         second = self.reviewed_pack()
         self.assertEqual(self.exported(first)[1], default)
         self.assertEqual(self.exported(second)[1], custom)
         self.assertEqual((first / "scope.json").read_bytes(), scope)
         self.assertEqual(original_zip.read_bytes(), original_bytes)
+        original_zip.unlink()  # The learner took the ZIP elsewhere.
+        self.run_cli("refresh-style", self.home, "--pack", first.name, code=1)
         frozen = second / "TEACHING_SKILL.md"
         frozen.write_bytes(b"Unreviewed change to frozen file")
-        self.assertIn("version", self.run_cli("pack", self.home, code=1).stderr)
-        frozen.unlink()
+        for removed in (False, True):
+            if removed:
+                frozen.unlink()
+            for args in (("request", "coverage-check"), ("check",), ("pack",)):
+                with self.subTest(removed=removed, command=args[0]):
+                    reply = self.run_cli(args[0], self.home, *args[1:], code=1)
+                    self.assertIn("version", reply.stderr)
+
+    def assert_request_style(self, folder, expected):
+        path = (folder / "TEACHING_SKILL.md").relative_to(self.home).as_posix()
+        for role in ("coverage-check", "math-check", "step-check"):
+            request = json.loads(self.run_cli("request", self.home, role, "--pack", folder.name).stdout)
+            self.assertEqual(request["pedagogy"], [path])
+            self.assertEqual((self.home / path).read_bytes(), expected)
+            self.assertEqual(request["report"]["fingerprints"][path], digest(expected))
+            self.assertNotIn(STYLE, request["report"]["fingerprints"])
+
+    def test_default_review_includes_pack_style_with_or_without_a_template(self):
+        self.run_cli("setup", self.home, "--skip", "style")
+        folder = self.reviewed_pack()
+        self.assert_request_style(folder, DEFAULT_STYLE.read_bytes())
+        self.pedagogy("--template")
+        self.assert_request_style(folder, DEFAULT_STYLE.read_bytes())
+        self.run_cli("check", self.home)
+
+    def test_refresh_is_optional_then_requires_a_new_review(self):
+        folder = self.reviewed_pack()
+        custom = document()
+        self.external.write_bytes(custom)
+        self.pedagogy("import", self.external)
+        self.assertNotIn("style_update", json.loads(self.run_cli("next", self.home, "--json").stdout))
+        self.pedagogy("--confirm")
+        state = json.loads(self.run_cli("next", self.home, "--json").stdout)
+        self.assertEqual(state["current"]["id"], "pack_export")
+        offer = state["style_update"]
+        self.assertIn("--pack " + folder.name, offer["command"])
+        self.assertNotIn(offer["command"], state["commands"])
+        for mode in ((), ("--card",)):
+            self.assertIn(offer["prompt"]["en"], self.run_cli("next", self.home, "--lang", "en", *mode).stdout)
+        self.run_cli("check", self.home)
+        before = (folder / "scope.json").read_bytes()
+        with patch("tutormax.pedagogy.write_atomic", side_effect=self.fail_scope_write):
+            with self.assertRaises(OSError):
+                refresh_style(self.home, folder.name)
+        self.assertEqual((folder / "scope.json").read_bytes(), before)
+        self.assert_request_style(folder, DEFAULT_STYLE.read_bytes())
+        self.run_cli("refresh-style", self.home, "--pack", folder.name)
+        self.assert_request_style(folder, custom)
+        self.assertIn("stale", self.run_cli("check", self.home, code=1).stderr)
         self.run_cli("pack", self.home, code=1)
+        self.assertNotIn("style_update", json.loads(self.run_cli("next", self.home, "--json").stdout))
+        report_fixtures(self.home, pack_id=folder.name)
+        self.run_cli("refresh-style", self.home, "--pack", folder.name)
+        self.assertEqual(self.exported(folder)[1], custom)
+
+    @staticmethod
+    def fail_scope_write(path, data):
+        if path.name == "scope.json":
+            raise OSError("scope write failed")
+        write_atomic(path, data)
 
     def test_ready_made_skip_and_edit_use_the_maintainers_confirmed_bytes(self):
         self.home = self.temp / "ready"

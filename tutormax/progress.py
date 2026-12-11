@@ -4,7 +4,7 @@ import zlib
 from zipfile import BadZipFile, ZipFile
 
 from .course import DOCUMENTS, nonempty
-from .portable import digest, json_bytes, local_file
+from .portable import digest, json_bytes, local_file, local_path, write_atomic
 from .review import ROLES, review_path, verify
 from .workspace import confirmation_inputs, recorded_confirmation, selected_sources
 
@@ -99,7 +99,7 @@ def export_manifests(workspace, snapshots):
                 manifest = json.loads(archive.read("manifest.json"))
                 if not isinstance(manifest, dict) or not nonempty(manifest.get("snapshot")):
                     continue
-                if manifest["snapshot"] not in snapshots:
+                if snapshots is not None and manifest["snapshot"] not in snapshots:
                     continue
                 hashes = manifest.get("sha256")
                 # Newer packs add chat files and media; every member must still match the manifest.
@@ -110,6 +110,20 @@ def export_manifests(workspace, snapshots):
         except (BadZipFile, EOFError, OSError, ValueError, RuntimeError, zlib.error):
             continue
         yield manifest
+
+
+EXPORT_RECEIPT = "first-export.sha256"
+
+
+def record_export(workspace, checksum):
+    """Keep evidence when the learner moves their ZIP or restores an export-free backup."""
+    path = local_path(workspace, EXPORT_RECEIPT)
+    if not path.exists():
+        write_atomic(path, (checksum + "\n").encode("ascii"))
+
+
+def has_export(workspace):
+    return local_path(workspace, EXPORT_RECEIPT).is_file() or next(export_manifests(workspace, None), None) is not None
 
 
 def current_export(workspace, bundle):

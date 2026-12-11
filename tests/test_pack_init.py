@@ -131,7 +131,7 @@ class PackInitTest(TemporaryTestCase):
                 self.assertEqual(data["report"]["verdict"], "pending")
                 self.assertEqual(data["source_files"], {source["id"]: "inputs/" + source["file"]
                                                         for source in course["sources"]})
-                self.assertEqual(data["pedagogy"], ["pedagogy/TEACHING_SKILL.md"])
+                self.assertEqual(data["pedagogy"], ["packs/01/TEACHING_SKILL.md"])
                 self.assertEqual(data["workspace"], str(workspace))
                 for path in [data["scope"], *data["source_files"].values(), *data["documents"], *data["pedagogy"]]:
                     self.assertTrue((workspace / path).is_file(), path)

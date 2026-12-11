@@ -240,11 +240,8 @@ def effective_style(home, course):
     return data
 
 
-def pack_style(home, pack_path):
-    from .workspace import read_scope
-
-    pack = select_pack(home, pack_path.name)
-    _, scope = read_scope(pack)
+def lesson_style(pack, scope):
+    """Return the course-relative review path and the exact bytes used at export."""
     if "pedagogy_version" in scope:
         path = local_path(pack.path, "TEACHING_SKILL.md")
         version = scope["pedagogy_version"]
@@ -252,12 +249,40 @@ def pack_style(home, pack_path):
         demand(isinstance(version, str) and SHA256.fullmatch(version) and path.is_file(), invalid)
         data = path.read_bytes()
         demand(digest(data) == version, invalid)
-        return data
-    # Scopes from before version pinning keep their original teaching-file lookup.
+        return path.relative_to(pack.home).as_posix(), data
+    # Older scopes keep their original review path and fingerprint set.
     name = "pedagogy.md" if pack.legacy else STYLE
-    if local_path(home, name).exists():
-        return local_file(home, name).read_bytes()
-    return effective_style(home, pack.course)
+    if local_path(pack.home, name).exists():
+        return name, local_file(pack.home, name).read_bytes()
+    return None, effective_style(pack.home, pack.course)
+
+
+def refresh_style(home, pack_id):
+    """Re-pin an unexported pack after the learner explicitly chooses the new style."""
+    from .progress import has_export
+    from .workspace import read_scope
+
+    with course_lock(home) as (_, course):
+        pack = select_pack(home, pack_id, data=course)
+        raw, scope = read_scope(pack)
+        demand("pedagogy_version" in scope, message("pedagogy.refresh_legacy"))
+        _, before = lesson_style(pack, scope)
+        after = effective_style(home, course)
+        if before == after:
+            return scope["pedagogy_version"]
+        demand(not has_export(pack.path), message("pedagogy.refresh_exported"))
+        scope_path = local_file(pack.path, "scope.json")
+        style_path = local_file(pack.path, "TEACHING_SKILL.md")
+        scope["pedagogy_version"] = digest(after)
+        demand(scope_path.read_bytes() == raw, message("pedagogy.retry_save"))
+        write_atomic(style_path, after)
+        try:
+            demand(scope_path.read_bytes() == raw, message("pedagogy.retry_save"))
+            write_atomic(scope_path, json_bytes(scope))
+        except (OSError, ValueError):
+            write_atomic(style_path, before)
+            raise
+        return scope["pedagogy_version"]
 
 
 def read_pedagogy(workspace):

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from .course import DOCUMENTS, STYLE, demand, nonempty, select_pack, validate_ids
+from .course import DOCUMENTS, demand, nonempty, select_pack, validate_ids
 from .i18n import pair
 from .portable import digest, json_bytes, local_file
 from .workspace import EXCERPTS, HEADING, citations, lesson
@@ -53,7 +53,6 @@ def review_request(workspace, role, pack_id=None):
     pack = select_pack(workspace, pack_id)
     bundle = lesson(pack)
     folder = pack.path.relative_to(pack.home)
-    styles = [name for name in (STYLE, "pedagogy.md") if name in bundle["fingerprints"]]
     report = template(bundle, role)
     report["fingerprints"] = bundle["fingerprints"]
     report["unit_digests"] = digests = unit_digests(bundle)
@@ -61,7 +60,7 @@ def review_request(workspace, role, pack_id=None):
         "workspace": str(pack.home), "course_file": "course.json", "pack_id": pack.path.name, "basis": bundle["basis"],
         "scope": (folder / "scope.json").as_posix(), "sources": list(bundle["sources"].values()),
         "source_files": {key: "inputs/" + source["file"] for key, source in bundle["sources"].items()},
-        "documents": [(folder / name).as_posix() for name in DOCUMENTS], "pedagogy": styles,
+        "documents": [(folder / name).as_posix() for name in DOCUMENTS], "pedagogy": [bundle["style_path"]] if bundle["style_path"] else [],
         "instructions": f".claude/agents/{role}.md", "report": report,
     }
     if EXCERPTS in bundle["fingerprints"]:
@@ -82,8 +81,10 @@ def changes_since_last_review(pack, role, bundle, digests):
             and isinstance(previous.get("unit_digests"), dict) and isinstance(previous.get("fingerprints"), dict)):
         return {}
     # Scope, sources, excerpts or teaching style changed: everything needs a fresh look.
-    if any(previous["fingerprints"].get(name) != value
-           for name, value in bundle["fingerprints"].items() if name not in DOCUMENTS):
+    def inputs(fingerprints):
+        return {name: value for name, value in fingerprints.items() if name not in DOCUMENTS}
+
+    if inputs(previous["fingerprints"]) != inputs(bundle["fingerprints"]):
         return {}
     old = previous["unit_digests"]
     changed = [key for key, value in digests.items() if old.get(key) != value]
