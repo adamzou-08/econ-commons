@@ -10,6 +10,7 @@ from .pedagogy import DEFAULT_STYLE, SECTIONS, comparison_styles, scan_style, se
 from .portable import digest, json_bytes, local_file, local_path, locked_file, read_submission, reject_link, write_atomic
 
 ARMS = ("baseline", "candidate")
+FOLLOWUP_ACTIONS = ("same_route", "finer")
 MAX_BYTES = 2 * 1024 * 1024
 HEX_ID = re.compile(r"[0-9a-f]{24}\Z")
 SAMPLE = Path(__file__).resolve().parents[1] / "examples" / "style-test"
@@ -28,11 +29,12 @@ def plain(value, limit=4096):
     return nonempty(value) and len(value) <= limit and "\0" not in value
 
 
-def index_rows(rows, keys):
+def index_rows(rows, keys, optional=None):
     require(isinstance(rows, list), "style.suite")
     result = {}
     for row in rows:
-        require(fields(row, keys) and isinstance(row["id"], str) and ID.fullmatch(row["id"])
+        shape = fields(row, keys) or (optional and fields(row, keys + " " + optional))
+        require(shape and isinstance(row["id"], str) and ID.fullmatch(row["id"])
                 and row["id"] not in result, "style.suite")
         result[row["id"]] = row
     return result
@@ -52,7 +54,7 @@ def validate_suite(suite):
     require(fields(settings, "language model conditions") and settings["language"] in LANGS
             and plain(settings["model"], 128) and plain(settings["conditions"]), "style.suite")
     criteria = validate_criteria(suite["behaviours"])
-    cases = index_rows(suite["cases"], "id question reference apply")
+    cases = index_rows(suite["cases"], "id question reference apply", optional="followup")
     require(4 <= len(cases) <= 32, "style.suite")
     required, questions = set(), set()
     transfers = 0
@@ -61,7 +63,11 @@ def validate_suite(suite):
         require(plain(case["question"]) and plain(case["reference"]) and isinstance(apply, list)
                 and all(isinstance(k, str) and k in criteria for k in apply)
                 and len(set(apply)) == len(apply), "style.suite")
-        questions.add(" ".join(case["question"].split()).casefold())
+        question = " ".join(case["question"].split()).casefold()
+        if "followup" in case:
+            require(plain(case["followup"]) and " ".join(case["followup"].split()).casefold() != question,
+                    "style.followup_question")
+        questions.add(question)
         transfers += bool(apply)
         required.update(apply)
     require(required == set(criteria) and 2 <= transfers <= len(cases) - 2
@@ -120,7 +126,10 @@ def start(parent, suite, baseline, candidate, author):
     run_id = digest(json_bytes(plan))[:24]
     run = local_path(root, run_id)
     files = {".gitignore": b"*\n", "private/design.json": json_bytes(plan), "private/lock": b""}
-    files["private/records.json"] = seal(dict(run_id=run_id, answers={}, order=None, report=None))
+    records = dict(run_id=run_id, answers={}, order=None, report=None)
+    if followup_questions(plan):
+        records["followups"] = {}
+    files["private/records.json"] = seal(records)
     for key, packet in packets.items():
         packet["reply"] = dict(schema=1, run_id=run_id, case_id=plan["dispatch"][key]["case_id"],
                                dispatch_id=key, author_session="", answer="")
@@ -158,16 +167,59 @@ def session_id(value):
     return value.strip().casefold()
 
 
-def check_answer(run_id, plan, answer, used):
-    require(fields(answer, "schema run_id case_id dispatch_id author_session answer")
+def followup_questions(plan):
+    """A second turn is chosen before either arm has seen a question."""
+    selected = {c["id"]: c["followup"] for c in plan["suite"]["cases"] if "followup" in c}
+    return {key: selected[row["case_id"]] for key, row in plan["dispatch"].items()
+            if row["case_id"] in selected}
+
+
+def answer_digest(first):
+    return digest(first["answer"].encode("utf-8"))
+
+
+def followup_packets(run, plan, records, questions, create):
+    """Issue a single batch only after all first answers have been locked."""
+    folder = local_path(run, "followup")
+    if not questions or set(records["answers"]) != set(plan["dispatch"]):
+        require(not create, "style.no_followup")
+        return False
+    if not folder.exists() and not create:
+        require(not records["followups"], "style.changed")
+        return False
+    files = {}
+    task = tr(plan["suite"]["settings"]["language"], "style.teach_followup")
+    for key, question in questions.items():
+        first = records["answers"][key]
+        reply = dict(schema=1, run_id=run.name, case_id=first["case_id"], dispatch_id=key,
+                     first_answer_sha256=answer_digest(first), author_session="", answer="")
+        files[f"{key}.json"] = json_bytes(dict(schema=1, task=task, question=question, reply=reply))
+    if not folder.exists():
+        require(not records["followups"], "style.changed")
+        create_directory(folder, files, [])
+    for name, expected in files.items():
+        with local_file(folder, name).open("rb") as packet:
+            require(packet.read(len(expected) + 1) == expected, "style.changed")
+    return True
+
+
+def check_answer(run_id, plan, answer, used, *, first=None):
+    keys = "schema run_id case_id dispatch_id author_session answer"
+    require(fields(answer, keys + (" first_answer_sha256" if first else ""))
+            and type(answer["schema"]) is int and answer["schema"] == 1
             and answer["run_id"] == run_id and plain(answer["answer"], 16384), "style.answer")
     key = answer["dispatch_id"]
     require(isinstance(key, str) and key in plan["dispatch"]
             and plan["dispatch"][key]["case_id"] == answer["case_id"], "style.answer")
     author = session_id(answer["author_session"])
-    require(author not in used, "style.sessions")
-    used.add(author)
     identifying = [run_id, *plan["dispatch"], *plan["style_sha256"].values()]
+    if first is None:
+        require(author not in used, "style.sessions")
+        used.add(author)
+    else:
+        require(key == first["dispatch_id"] and answer["first_answer_sha256"] == answer_digest(first)
+                and author == session_id(first["author_session"]), "style.followup_binding")
+        identifying.append(answer["first_answer_sha256"])
     require(not any(k in answer["answer"].casefold() for k in identifying), "style.identifiers")
     return key
 
@@ -187,8 +239,12 @@ def anonymous(order, row):
 
 def blind_packet(run_id, plan, records):
     suite = plan["suite"]
-    answers = {(row["case_id"], anonymous(records["order"], row)): records["answers"][key]["answer"]
-               for key, row in plan["dispatch"].items()}
+    answers = {}
+    for key, row in plan["dispatch"].items():
+        content = records["answers"][key]["answer"]
+        if key in records.get("followups", {}):
+            content = dict(first=content, second=records["followups"][key]["answer"])
+        answers[row["case_id"], anonymous(records["order"], row)] = content
     cases, rows = [], []
     for case in suite["cases"]:
         key = case["id"]
@@ -197,8 +253,15 @@ def blind_packet(run_id, plan, records):
             checks = [dict(id=b["id"], observed=None, evidence="", reason="") for b in suite["behaviours"]]
             rows.append(dict(case_id=key, anonymous_id=label, behaviours=checks,
                              maths=dict(correct=None, evidence="", reason="")))
+            if "followup" in case:
+                extra = dict(maths=dict(correct=None, evidence="", reason=""))
+                for action in FOLLOWUP_ACTIONS:
+                    extra[action] = dict(observed=None, turn=None, evidence="", reason="")
+                rows[-1]["followup"] = extra
     packet = dict(schema=1, task=tr(suite["settings"]["language"], "style.judge"),
                   conditions=suite["settings"]["conditions"], behaviours=suite["behaviours"], cases=cases)
+    if "followups" in records:
+        packet["task"] += "\n" + tr(suite["settings"]["language"], "style.judge_followup")
     packet["reply"] = dict(schema=1, run_id=run_id, review_id=digest(json_bytes(packet))[:24],
                            reviewer_session="", rows=rows)
     return packet
@@ -219,7 +282,7 @@ def supported_quote(evidence, answer):
     quote = quote_text(evidence)
     if quote in answer:
         return True
-    parts = re.split(r"(?:……|\.{3})", quote)
+    parts = re.split(r"(?:…{1,2}|\.{3})", quote)
     if len(parts) == 1:
         return False
     offset = 0
@@ -242,6 +305,22 @@ def check_mark(mark, answer, flag):
     require(supported_quote(mark.get("evidence"), answer), "style.evidence")
 
 
+def check_followup(marks, answers):
+    require(fields(marks, "maths " + " ".join(FOLLOWUP_ACTIONS)), "style.report")
+    check_mark(marks["maths"], quote_text(answers["second"]), "correct")
+    for action in FOLLOWUP_ACTIONS:
+        mark = marks[action]
+        require(fields(mark, "observed turn evidence reason")
+                and type(mark["observed"]) is bool and plain(mark["reason"], 1024), "style.evidence")
+        turn = mark["turn"]
+        if not mark["observed"] and mark["evidence"] == "":
+            require(turn is None, "style.evidence")
+            continue
+        require(type(turn) is int and turn in (1, 2), "style.evidence")
+        source = answers["first" if turn == 1 else "second"]
+        require(supported_quote(mark["evidence"], quote_text(source)), "style.evidence")
+
+
 def check_report(packet, report, excluded):
     template = packet["reply"]
     require(fields(report, "schema run_id review_id reviewer_session rows")
@@ -252,10 +331,14 @@ def check_report(packet, report, excluded):
                  for label, value in case["answers"].items()}
     criteria = {row["id"] for row in packet["behaviours"]}
     for row in report["rows"]:
-        require(fields(row, "case_id anonymous_id maths behaviours") and plain(row["case_id"])
+        shape = "case_id anonymous_id maths behaviours"
+        require((fields(row, shape) or fields(row, shape + " followup")) and plain(row["case_id"])
                 and row["anonymous_id"] in ("A", "B") and isinstance(row["behaviours"], list), "style.report")
         answer = remaining.pop((row["case_id"], row["anonymous_id"]), None)
-        require(answer is not None, "style.report")
+        require(answer is not None and (isinstance(answer, dict) == ("followup" in row)), "style.report")
+        if "followup" in row:
+            check_followup(row["followup"], answer)
+            answer = answer["first"]
         answer = quote_text(answer)
         check_mark(row["maths"], answer, "correct")
         missing = criteria.copy()
@@ -271,17 +354,26 @@ def seal(records):
     return json_bytes(dict(schema=1, sha256=digest(json_bytes(records)), records=records))
 
 
-def load_records(run, plan):
+def load_records(run, plan, questions):
     saved = read_submission(local_file(run, "private/records.json"), 16 * MAX_BYTES)
     require("records" in saved and digest(json_bytes(saved["records"])) == saved.get("sha256"),
             "style.changed")
     records = saved["records"]
-    require(fields(records, "run_id answers order report") and records["run_id"] == run.name
+    keys = "run_id answers order report" + (" followups" if questions else "")
+    require(fields(records, keys) and records["run_id"] == run.name
             and isinstance(records["answers"], dict), "style.changed")
     used = {plan["author"].strip().casefold()}
     for key, answer in records["answers"].items():
         require(check_answer(run.name, plan, answer, used) == key, "style.changed")
     complete = records["answers"].keys() == plan["dispatch"].keys()
+    if questions:
+        extra = records["followups"]
+        require(isinstance(extra, dict) and extra.keys() <= questions.keys()
+                and (not extra or complete), "style.changed")
+        for key, reply in extra.items():
+            require(check_answer(run.name, plan, reply, used, first=records["answers"][key]) == key,
+                    "style.changed")
+        complete = complete and extra.keys() == questions.keys()
     if complete:
         order = records["order"]
         require(isinstance(order, dict) and set(order) == {c["id"] for c in plan["suite"]["cases"]}
@@ -294,6 +386,7 @@ def load_records(run, plan):
 
 def summary(plan, records):
     cases = {c["id"]: set(c["apply"]) for c in plan["suite"]["cases"]}
+    second_count = sum("followup" in c for c in plan["suite"]["cases"])
     scores = {}
     for arm in ARMS:
         behaviours = {}
@@ -303,6 +396,10 @@ def summary(plan, records):
         scores[arm] = dict(maths=dict(correct=0, total=len(cases)), behaviours=behaviours,
                            overuse=dict(count=0, total=sum(b["inapplicable"] for b in behaviours.values())),
                            controls=dict(overused=0, total=sum(not v for v in cases.values())))
+        if second_count:
+            scores[arm]["followup"] = dict(maths=dict(correct=0, total=second_count),
+                                          same_route=0, finer=0, both=0,
+                                          correct_to_wrong=[], wrong_to_correct=[])
     mapping = {}
     for row in records["report"]["rows"]:
         key, label = row["case_id"], row["anonymous_id"]
@@ -311,6 +408,16 @@ def summary(plan, records):
         mapping.setdefault(key, {})[label] = arm
         score = scores[arm]
         score["maths"]["correct"] += row["maths"]["correct"]
+        if "followup" in row:
+            marks = row["followup"]
+            follow = score["followup"]
+            first_ok, second_ok = row["maths"]["correct"], marks["maths"]["correct"]
+            follow["maths"]["correct"] += second_ok
+            if first_ok != second_ok:
+                follow["correct_to_wrong" if first_ok else "wrong_to_correct"].append(key)
+            for action in FOLLOWUP_ACTIONS:
+                follow[action] += marks[action]["observed"]
+            follow["both"] += all(marks[action]["observed"] for action in FOLLOWUP_ACTIONS)
         for mark in row["behaviours"]:
             if mark["id"] in cases[key]:
                 score["behaviours"][mark["id"]]["observed"] += mark["observed"]
@@ -320,7 +427,24 @@ def summary(plan, records):
         if not cases[key] and any(b["observed"] for b in row["behaviours"]):
             score["controls"]["overused"] += 1
     regression = scores["candidate"]["maths"]["correct"] < scores["baseline"]["maths"]["correct"]
-    return dict(scores=scores, mapping=mapping, style_sha256=plan["style_sha256"], maths_regression=regression)
+    result = dict(scores=scores, mapping=mapping, style_sha256=plan["style_sha256"], maths_regression=regression)
+    if second_count:
+        result["followup_maths_regression"] = (scores["candidate"]["followup"]["maths"]["correct"]
+                                               < scores["baseline"]["followup"]["maths"]["correct"])
+    return result
+
+
+def accept_answer(run, plan, records, questions, ready, incoming, used):
+    if isinstance(incoming, dict) and "first_answer_sha256" in incoming:
+        key = incoming.get("dispatch_id")
+        require(ready and isinstance(key, str) and key in questions, "style.followup_binding")
+        accepted = records["followups"]
+        check_answer(run.name, plan, incoming, used, first=records["answers"][key])
+    else:
+        key = check_answer(run.name, plan, incoming, used)
+        accepted = records["answers"]
+    require(key not in accepted, "style.duplicate")
+    accepted[key] = incoming
 
 
 def process(run, action, incoming=None):
@@ -329,19 +453,29 @@ def process(run, action, incoming=None):
     reject_link(run.parent)
     with locked_file(local_file(run, "private/lock"), "a+b"):
         plan = check_inputs(run)
-        records, used = load_records(run, plan)
+        questions = followup_questions(plan)
+        records, used = load_records(run, plan, questions)
         answers = records["answers"]
+        extra = records.get("followups", {})
+        ready = followup_packets(run, plan, records, questions, action == "followup")
         if action == "answer":
-            key = check_answer(run.name, plan, incoming, used)
-            require(key not in answers, "style.duplicate")
-            answers[key] = incoming
-            if len(answers) == len(plan["dispatch"]):
+            accept_answer(run, plan, records, questions, ready, incoming, used)
+            if len(answers) == len(plan["dispatch"]) and len(extra) == len(questions):
                 records["order"] = balanced_order(plan["suite"]["cases"])
         pending = sorted(set(plan["dispatch"]) - set(answers))
-        result = dict(schema=1, run_id=run.name, run=str(run), received=len(answers), total=len(plan["dispatch"]))
+        pending_second = sorted(set(questions) - set(extra))
+        result = dict(schema=1, run_id=run.name, run=str(run), received=len(answers) + len(extra),
+                      total=len(plan["dispatch"]) + len(questions))
         if pending:
             require(action in ("answer", "status"), "style.incomplete")
             result.update(status="awaiting_answers", pending=[f"teach/{key}.json" for key in pending])
+        elif pending_second:
+            require(action in ("answer", "status", "followup"), "style.incomplete")
+            if ready:
+                result.update(status="awaiting_followup_answers",
+                              pending=[f"followup/{key}.json" for key in pending_second])
+            else:
+                result.update(status="awaiting_followup")
         else:
             packet = blind_packet(run.name, plan, records)
             path = local_path(run, "review.json")
@@ -372,6 +506,8 @@ def output(result, lang):
 
     print(say("style.progress", run=result["run"], received=result["received"], total=result["total"]))
     steps = {"awaiting_answers": "style.next_answer", "awaiting_review": "style.next_review",
+             "awaiting_followup": "style.next_followup",
+             "awaiting_followup_answers": "style.next_followup_answer",
              "awaiting_report": "style.next_report", "sealed": "style.next_reveal"}
     if result["status"] in steps:
         print(say(steps[result["status"]]))
@@ -380,6 +516,8 @@ def output(result, lang):
         return
     if result["maths_regression"]:
         print(say("style.regression"))
+    if result.get("followup_maths_regression"):
+        print(say("style.followup_regression"))
     for arm, score in result["scores"].items():
         print(say("style.score", name=say("style.baseline" if arm == "baseline" else "style.candidate"),
                   correct=score["maths"]["correct"], total=score["maths"]["total"],
@@ -387,6 +525,14 @@ def output(result, lang):
                   count=score["overuse"]["count"], opportunities=score["overuse"]["total"]))
         for key, count in score["behaviours"].items():
             print("  " + say("style.count", name=key, **count))
+        if "followup" in score:
+            follow = score["followup"]
+            print("  " + say("style.followup_score", **follow["maths"], same=follow["same_route"],
+                             finer=follow["finer"], both=follow["both"]))
+            if follow["correct_to_wrong"]:
+                print("  " + say("style.followup_lost", cases=", ".join(follow["correct_to_wrong"])))
+            if follow["wrong_to_correct"]:
+                print("  " + say("style.followup_fixed", cases=", ".join(follow["wrong_to_correct"])))
     print(say("style.limit"))
 
 

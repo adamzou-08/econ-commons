@@ -68,13 +68,21 @@ def compare(args):
     selected = aid_selection(args.use, teacher)
     full = local_file(ROOT, "pro/common/TEACHING_SKILL.md").read_bytes()
     candidate, result = prepare_pair(full, selected, teacher)
+    if teacher is not None and not selected and args.use is None:
+        # Legacy plans may predate the annotations. Do not treat missing marks as a measured saving.
+        result["status"] = "unmarked_teacher"
+        result["warnings"].append("No aid marks found. Check the plan or explicitly choose aids with --use.")
+        if args.prepare:
+            raise ValueError(result["warnings"][-1])
     if args.cases is None:
         return result
     suite = read_submission(args.cases, 256 * 1024)
     validate_suite(suite)
     count = len(suite["cases"])
     sizes = result["teaching_text_bytes"]
-    result["planned"] = dict(questions=count, responses=count * 2,
+    extra = sum("followup" in case for case in suite["cases"])
+    result["planned"] = dict(questions=count, sessions=count * 2, followup_questions=extra,
+                             first_responses=count * 2, followup_responses=extra * 2, responses=(count + extra) * 2,
                              teaching_text_bytes=count * (sizes["baseline"] + sizes["candidate"]))
     if args.prepare:
         session_id(args.author_session)

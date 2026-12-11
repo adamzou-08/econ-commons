@@ -179,6 +179,7 @@ def main():
         command.add_argument("--draft", action="store_true", help=help_text("style.help_draft"))
     experiment.add_argument("suite", type=Path, metavar="CASES.json")
     for stage, key in (("status", "style.help_status"), ("answer", "style.help_answer"),
+                       ("followup", "style.help_followup"),
                        ("review", "style.help_review"), ("report", "style.help_report"),
                        ("reveal", "style.help_reveal")):
         command = stages.add_parser(stage, help=help_text(key))
