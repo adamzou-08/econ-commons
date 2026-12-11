@@ -91,6 +91,7 @@ def main():
     for removed in ("--language", "--continue-from"):
         create.add_argument(removed, action=RemovedInitOption, help=argparse.SUPPRESS)
     create.add_argument("--author-session", required=True)
+    create.add_argument("--quick", action="store_true", help=help_text("quick.help"))
     configure = sub.add_parser("setup", help="保存课程设置 / Save course settings")
     configure.add_argument("workspace", type=Path)
     configure.add_argument("--cadence", choices=CADENCES)
@@ -98,6 +99,7 @@ def main():
     outcome = configure.add_mutually_exclusive_group()
     outcome.add_argument("--done", choices=("supplements", "learner"))
     outcome.add_argument("--skip", choices=OPTIONAL)
+    outcome.add_argument("--quick", action="store_true", help=help_text("quick.help"))
     settings = sub.add_parser("settings", help=help_text("settings.help"))
     settings.add_argument("workspace", type=Path, metavar="COURSE")
     settings_ops = settings.add_subparsers(dest="op", required=True)
@@ -343,10 +345,11 @@ def main():
         if args.action == "hook":
             return hook_command(args.event, args.client)
         if args.action == "init":
-            init(args.workspace, args.course, args.author_session, from_pack=args.from_pack)
+            init(args.workspace, args.course, args.author_session, from_pack=args.from_pack, quick=args.quick)
             print(f"课程主页已建好 / Created course home · {args.workspace}")
         elif args.action == "setup":
-            setup(args.workspace, cadence=args.cadence, exam_date=args.exam_date, done=args.done, skip=args.skip)
+            setup(args.workspace, cadence=args.cadence, exam_date=args.exam_date, done=args.done, skip=args.skip,
+                  quick=args.quick)
             print("课程设置已保存。 / Course settings saved.")
         elif args.action == "new-pack":
             print(new_pack(args.workspace, args.language, args.label))

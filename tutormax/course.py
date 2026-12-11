@@ -152,6 +152,7 @@ def validate_settings(data):
     require_field(exam is None or is_date(exam), "cadence.exam_date", "settings.use_exam_date_json")
     setup = data.get("setup")
     require_field(isinstance(setup, dict), "setup", "settings.use_object")
+    require_field(type(data.get("quick_start", False)) is bool, "quick_start", "quick.invalid")
     for key in OPTIONAL:
         require_field(key not in setup or setup[key] in ("done", "skipped"), f"setup.{key}", "settings.use_setup_status")
     tools = data.get("tools", {})
@@ -276,7 +277,25 @@ def create_directory(destination, files, directories):
         staged.rename(destination)
 
 
-def init(home, course, author, *, from_pack=None):
+def quick_defaults(data, home=None):
+    """Only fill unmade choices. Existing preferences and unfinished drafts stay intact."""
+    if not data["cadence"].get("mode"):
+        data["cadence"]["mode"] = "topic"
+    present = {
+        "style": data.get("pedagogy_version") or data.get("pedagogy_confirmed"),
+        "tools": "choices" in data.get("tools", {}),
+        "supplements": False,
+        "learner": home is not None and local_path(home, "learner").is_dir() and data.get("learner") != "off",
+    }
+    for key in OPTIONAL:
+        data["setup"].setdefault(key, "done" if present[key] else "skipped")
+    # The recording commands enforce this switch, not just the wizard status.
+    if data["setup"]["learner"] == "skipped":
+        data.setdefault("learner", "off")
+    data["quick_start"] = True
+
+
+def init(home, course, author, *, from_pack=None, quick=False):
     demand(nonempty(author), "请填写作者会话。 / Supply an author session.")
     if from_pack is None:
         demand(nonempty(course), "请填写课程名称。 / Supply a course name.")
@@ -291,18 +310,24 @@ def init(home, course, author, *, from_pack=None):
         data["setup"]["style"] = "done"
     from .materials import readme_files  # materials imports this module
 
+    if quick:
+        quick_defaults(data)
     files.update({"course.json": json_bytes(data), ".gitignore": b"*\n", **readme_files()})
     create_directory(home, files, DIRECTORIES)
 
 
-def setup(home, *, cadence=None, exam_date=None, done=None, skip=None):
-    demand(any((cadence, exam_date, done, skip)), "请选择要设置的项目。 / Choose a setup option.")
+def setup(home, *, cadence=None, exam_date=None, done=None, skip=None, quick=False):
+    demand(any((cadence, exam_date, done, skip, quick)), "请选择要设置的项目。 / Choose a setup option.")
+    if quick and any((cadence, exam_date, done, skip)):
+        raise SettingsError("quick.separate")
     if exam_date is not None:
         valid_date(exam_date)
     demand(cadence in (None, "weekly", "topic") and done in (None, "learner", "supplements")
            and (skip is None or skip in OPTIONAL) and not (done and skip),
            "请检查设置选项。 / Check the setup options.")
     with edit_course(home, ensure_folder="learner" if done == "learner" else None) as data:
+        if quick:
+            quick_defaults(data, home)
         if cadence:
             data["cadence"]["mode"] = cadence
         if exam_date:

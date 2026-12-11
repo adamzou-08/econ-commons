@@ -40,6 +40,11 @@ def hint(result, lang):
 def render_card(result, lang):
     current = result["current"]
     step = current["id"]
+    if step == "course" and not (result["workspace"] or result.get("workspaces")):
+        return "\n".join([tr(lang, "quick.welcome"), tr(lang, "quick.explain"),
+                          tr(lang, "card.options", options=tr(lang, "card.options_course"))])
+    if step == "materials" and result.get("quick_start"):
+        return "\n".join([tr(lang, "quick.syllabus"), tr(lang, "quick.optional")])
     heading = title(result, lang)
     total = len(SETUP) if step in SETUP else len(CYCLE) if step in CYCLE else 0
     if total:
@@ -55,6 +60,8 @@ def render_card(result, lang):
     deferred = result.get("deferred")
     if deferred:
         lines.extend((deferred["summary"][lang], deferred["acknowledgement"][lang]))
+    if step == "pack_teach" and result.get("quick_start") and result["pack_id"] == "01":
+        lines.append(tr(lang, "quick.later"))
     key = OPTIONS.get(step)
     if key and (step != "course" or not (result["workspace"] or result.get("workspaces"))):
         lines.append(tr(lang, "card.options", options=tr(lang, key)))

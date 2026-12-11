@@ -262,6 +262,8 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
                   setup=states.copy(), pack_id=selected.path.name if selected else None,
                   cadence=data["cadence"] if data else {}, learning=None, pedagogy=pedagogy,
                   tools=tool_summary(data) if data and saved_choices(data) is not None else None)
+    if data and data.get("quick_start") is True:
+        result["quick_start"] = True
     if len(choices) > 1:
         result["workspaces"] = [display_path(path, cwd) for path in choices]
 
@@ -441,7 +443,7 @@ def brief_step(result, lang):
     from .card import render_card
 
     step = result["current"]["id"]
-    keys = {"schema", "current", "workspace", "workspaces", "course", "pack_id", "label", "commands", "changed",
+    keys = {"schema", "current", "workspace", "workspaces", "course", "pack_id", "label", "commands", "changed", "quick_start",
             "review_first", "preferences", "deferred_candidates", "feedback", "style_update", "pack"}
     if step == "course":
         keys.add("packs")
