@@ -8,6 +8,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import NamedTuple
 
 from .course import (
     IMPORTED_STYLE, SHA256, STYLE, confirmation, course_lock, demand, edit_course, is_date,
@@ -115,22 +116,28 @@ def read_plan(home):
                and type(row.get("bytes")) is int and row["bytes"] >= 0 and isinstance(row.get("summary"), str), invalid)
         files.add(name)
         ids.add(key)
-        if row["status"] == "done" and not note_ready(home, row):
+        if row["status"] == "done" and not note_size(home, row):
             row["status"] = "todo"
     tokens, chats = plan_estimate(rows)
     demand(plan.get("estimated_tokens") == tokens and plan.get("estimated_chats") == chats, invalid)
     return plan
 
 
-def note_ready(home, row):
+def note_size(home, row):
+    """Count non-space characters only until a short note is ruled out."""
     path = local_path(home, row["note"])
     if not path.is_file():
-        return False
+        return 0
     try:
         with path.open(encoding="utf-8-sig") as stream:
-            return any(chunk.strip() for chunk in iter(lambda: stream.read(8192), ""))
+            count = 0
+            for chunk in iter(lambda: stream.read(8192), ""):
+                count += len("".join(chunk.split()))
+                if count > 2:
+                    break
+            return count
     except UnicodeDecodeError:
-        return False
+        return 0
 
 
 def plan_counts(plan):
@@ -179,7 +186,7 @@ def raise_walk_error(error):
     raise error
 
 
-def finish_source(home, key):
+def finish_source(home, key, *, warnings=None):
     with course_lock(home):
         plan = read_plan(home)
         demand(plan is not None, message("pedagogy.no_plan"))
@@ -188,7 +195,10 @@ def finish_source(home, key):
         path = local_path(home, row["file"])
         demand(path.is_file() and source_details(path)["sha256"] == row["sha256"],
                message("pedagogy.source_changed", file=row["file"]))
-        demand(note_ready(home, row), message("pedagogy.need_note", note=row["note"]))
+        size = note_size(home, row)
+        demand(size, message("pedagogy.need_note", note=row["note"]))
+        if size <= 2 and warnings is not None:
+            warnings.append(message("pedagogy.short_note", id=row["id"]))
         if row["status"] != "done":
             row["status"] = "done"
             save_plan(home, plan)
@@ -222,10 +232,21 @@ def archive_style(home, data):
     return version
 
 
+def confirmed_version(course):
+    """Use the same version precedence for the guide, frozen packs and experiments."""
+    confirmed = course.get("pedagogy_confirmed")
+    return course.get("pedagogy_version") or (confirmed.get("sha256") if isinstance(confirmed, dict) else None)
+
+
+def default_style(home, course):
+    if course["route"] == "own":
+        return DEFAULT_STYLE.read_bytes()
+    return local_file(home, IMPORTED_STYLE).read_bytes()
+
+
 def effective_style(home, course):
     """A template or an in-place edit awaiting confirmation is never the active version."""
-    confirmed = course.get("pedagogy_confirmed") or {}
-    version = course.get("pedagogy_version") or confirmed.get("sha256")
+    version = confirmed_version(course)
     if version is not None:
         if local_path(home, STYLE).exists():
             data = local_file(home, STYLE).read_bytes()
@@ -234,10 +255,33 @@ def effective_style(home, course):
         archived = archived_style(home, version)
         if archived is not None:
             return archived
-    data = (DEFAULT_STYLE.read_bytes() if course["route"] == "own"
-            else local_file(home, IMPORTED_STYLE).read_bytes())
+    data = default_style(home, course)
     demand(version is None or digest(data) == version, message("pedagogy.version_missing", version=version))
     return data
+
+
+def pack_style(home, course):
+    """Remove only the evaluation fences before pinning. Keep source bytes otherwise."""
+    data = effective_style(home, course)
+    if b"max-behaviours" not in data:
+        return data
+    text = data.decode("utf-8-sig")
+    lines = text.splitlines(keepends=True)
+    for start, end in reversed(scan_style(text).excluded_lines):
+        del lines[start:end]
+    prefix = codecs.BOM_UTF8 if data.startswith(codecs.BOM_UTF8) else b""
+    return prefix + "".join(lines).encode("utf-8")
+
+
+def style_changed(home, course, pinned):
+    """A new evaluation rubric alone does not change a lesson."""
+    version = confirmed_version(course)
+    if not version or not pinned or pinned == version:
+        return False
+    try:
+        return digest(pack_style(home, course)) != pinned
+    except (OSError, ValueError):
+        return False  # A missing course archive must not disable an intact pinned pack.
 
 
 def lesson_style(pack, scope):
@@ -267,7 +311,7 @@ def refresh_style(home, pack_id):
         raw, scope = read_scope(pack)
         demand("pedagogy_version" in scope, message("pedagogy.refresh_legacy"))
         _, before = lesson_style(pack, scope)
-        after = effective_style(home, course)
+        after = pack_style(home, course)
         if before == after:
             return scope["pedagogy_version"]
         demand(not has_export(pack.path), message("pedagogy.refresh_exported"))
@@ -304,12 +348,20 @@ def write_template(workspace):
     return data
 
 
-def markdown_parts(text):
-    """Read actual headings and fenced declarations, in document order."""
-    sections, declarations = [], []
-    section = declaration = None
-    fence = ""
-    in_comment = False
+class StyleParts(NamedTuple):
+    sections: list
+    declarations: list
+    behaviours: list
+    teaching_text: str
+    excluded_lines: list
+
+
+def scan_style(text):
+    """Parse headings once. Ignore examples inside ordinary fences and HTML comments."""
+    sections, declarations, behaviours, body = [], [], [], []
+    excluded = []
+    title = fence = kind = ""
+    in_comment = footer = False
     lines = text.rstrip().splitlines()
     for index, line in enumerate(lines):
         if in_comment:
@@ -320,39 +372,60 @@ def markdown_parts(text):
         marker = FENCE.fullmatch(line)
         if fence:
             if marker and marker[1].startswith(fence) and not marker[2].strip():
-                if declaration is not None:
-                    declarations.append((index == len(lines) - 1, "\n".join(declaration)))
-                    declaration = None
-                fence = ""
-            elif declaration is not None:
-                declaration.append(line)
-            elif section is not None and line.strip():
-                section[1] = True
+                if kind == "max-pedagogy":
+                    declarations.append((index == len(lines) - 1, "\n".join(block)))
+                elif kind == "max-behaviours":
+                    behaviours.append((title, "\n".join(block)))
+                    excluded.append((index - len(block) - 1, index + 1))
+                elif not footer:
+                    body.append(line)
+                fence = kind = ""
+            elif kind:
+                block.append(line)
+            else:
+                if not footer:
+                    body.append(line)
+                if title and line.strip():
+                    sections[-1][1].append(line)
             continue
         if marker:
             fence = marker[1]
-            if fence.startswith("`") and marker[2].strip() == "max-pedagogy":
-                declaration = []
+            if fence.startswith("`") and marker[2].strip() in ("max-pedagogy", "max-behaviours"):
+                kind, block = marker[2].strip(), []
+            elif not footer:
+                body.append(line)
             continue
         line, comment, _ = COMMENT.sub("", line).partition("<!--")
         in_comment = bool(comment)
         heading = HEADING.fullmatch(line)
         if heading:
-            section = None
+            title = ""
             if heading[1] == "##" and heading[2]:
                 title = " / ".join(" ".join(part.split()) for part in heading[2].split("/"))
-                section = [title, False]
-                sections.append(section)
-        elif section is not None and line.strip():
-            section[1] = True
-    return sections, declarations
+                sections.append((title, []))
+                if title in section_names(*SOURCES[:2]):
+                    footer = True
+        elif title and line.strip():
+            sections[-1][1].append(line)
+        if not footer:
+            body.append(line)
+    if kind == "max-behaviours":
+        behaviours.append((title, ""))  # An open declaration must not look like a legacy file.
+    return StyleParts(sections, declarations, behaviours, "\n".join(body).strip(), excluded)
 
 
-def section_contents(text):
-    sections = {}
-    for title, filled in markdown_parts(text)[0]:
-        sections[title] = sections.get(title, False) or filled
-    return sections
+def style_warnings(parts):
+    warnings = []
+    for n, (zh, en, hint) in enumerate(SECTIONS, 1):
+        for title, lines in parts.sections:
+            if title not in section_names(zh, en, f"{n} ") or not lines:
+                continue
+            paragraph = " ".join(" ".join(lines).split())
+            if (re.fullmatch(r"x\s*(?:\(\s*\d+\s*\))?", paragraph, re.I)
+                    or paragraph in (hint, *hint.split(" / "))):
+                warnings.append(message("pedagogy.placeholder", n=n))
+                break
+    return warnings
 
 
 def section_names(zh, en, prefix=""):
@@ -368,7 +441,10 @@ def section_status(contents, zh, en, prefix=""):
 
 def describe(settings, data):
     try:
-        contents = section_contents(data.decode("utf-8-sig")) if data is not None else {}
+        parts = scan_style(data.decode("utf-8-sig") if data is not None else "")
+        contents = {}
+        for title, lines in parts.sections:
+            contents[title] = contents.get(title, False) or bool(lines)
     except UnicodeDecodeError as error:
         raise ValueError(message("pedagogy.live_utf8")) from error
     sections = [dict(number=n, zh=zh, en=en, status=section_status(contents, zh, en, f"{n} "))
@@ -377,14 +453,17 @@ def describe(settings, data):
     sources = dict(zh=zh, en=en, status=section_status(contents, zh, en))
     filled = sum(row["status"] == "filled" for row in sections)
     status = "draft" if filled else "template"
-    confirmation = settings.get("pedagogy_confirmed")
-    sha = confirmation.get("sha256") if isinstance(confirmation, dict) else None
+    sha = confirmed_version(settings)
     if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha):
         if data is None or digest(data) != sha:
             status = "changed"
         elif filled == len(SECTIONS):
             status = "confirmed"
-    return dict(status=status, filled=filled, sections=sections, sources=sources)
+    result = dict(status=status, filled=filled, sections=sections, sources=sources)
+    warnings = style_warnings(parts)
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 def pedagogy_summary(workspace, settings):
@@ -447,13 +526,14 @@ def validate_draft(data):
     except AssertionError as exc:
         raise ValueError(message("pedagogy.invalid_html")) from exc
 
-    sections, declarations = markdown_parts(text)
+    parts = scan_style(text)
+    sections, declarations = parts.sections, parts.declarations
     if sections and sections[-1][0] in section_names(*SOURCES[:2]):
         sections.pop()  # T-13's optional human-readable source list.
     demand(len(sections) == len(SECTIONS), message("pedagogy.order"))
     for n, ((title, filled), (zh, en, _)) in enumerate(zip(sections, SECTIONS), 1):
         demand(title in section_names(zh, en, f"{n} "), message("pedagogy.order"))
-        demand(filled, message("pedagogy.empty_section", n=n))
+        demand(bool(filled), message("pedagogy.empty_section", n=n))
     demand(len(declarations) == 1 and declarations[0][0], message("pedagogy.need_declaration"))
     try:
         meta = json.loads(declarations[0][1], object_pairs_hook=unique_fields)
@@ -486,6 +566,19 @@ def pending_draft(home, course):
     demand(isinstance(name, str) and re.fullmatch(DRAFTS + r"/(?:edit|imported)-[0-9]{8}T[0-9]{12}Z\.md", name),
            message("pedagogy.invalid_pending"))
     return local_file(home, name)
+
+
+def comparison_styles(home, draft=False):
+    """Read a consistent pair without adopting a draft or changing any pack."""
+    with course_lock(home) as (_, course):
+        if draft:
+            path = pending_draft(home, course)
+            demand(path is not None, message("style.no_draft"))
+            candidate = read_draft(path)
+            validate_draft(candidate)
+        else:
+            candidate = effective_style(home, course)
+        return default_style(home, course), candidate, course["author_session"]
 
 
 def start_draft(home, imported=None):
@@ -560,17 +653,37 @@ def report_plan(report, plan):
                   message=" / ".join(f"{cost} {step}" for cost, step in zip(estimate, hint)))
 
 
+def brief_plan(report):
+    """Return only the next input. Send the active note list once, at synthesis."""
+    if report["error"]:
+        return dict(schema=1, error=report["error"])
+    plan, todo = report["plan"], report["next_source"]
+    result = dict(schema=1, distill=report["distill"], estimated_tokens=plan["estimated_tokens"],
+                  estimated_chats=plan["estimated_chats"], next_source=None)
+    if report.get("warnings"):
+        result["warnings"] = report["warnings"]
+    if todo:
+        result["next_source"] = {k: todo[k] for k in ("id", "file", "note", "estimated_tokens")}
+    else:
+        result["notes"] = [row["note"] for row in plan["sources"]]
+    return result
+
+
 def pedagogy_command(args):
     workspace = args.workspace
     report = dict(schema=1, status=None, filled=0, total=len(SECTIONS), sections=[], sources=None,
                   message=None, error=None)
     try:
+        demand(not args.brief or args.plan or args.done_source is not None, message("pedagogy.brief_plan_only"))
         _, settings = read_course(workspace)
         demand((args.operation == "import") == (args.file is not None), message("pedagogy.import_argument"))
         if args.plan:
             report_plan(report, make_plan(workspace))
         elif args.done_source is not None:
-            report_plan(report, finish_source(workspace, args.done_source))
+            warnings = []
+            report_plan(report, finish_source(workspace, args.done_source, warnings=warnings))
+            if warnings:
+                report["warnings"] = warnings
         elif args.portable:
             path = local_path(workspace, PORTABLE)
             write_atomic(path, portable_prompt(args.lang or "zh").encode("utf-8"))
@@ -579,6 +692,9 @@ def pedagogy_command(args):
             path = start_draft(workspace, imported=args.file)
             key = "pedagogy.edit_ready" if args.operation == "edit" else "pedagogy.import_ready"
             report.update(path=str(path), message=message(key, path=path))
+            warnings = style_warnings(scan_style(read_draft(path).decode("utf-8-sig")))
+            if warnings:
+                report["warnings"] = warnings
         elif args.template:
             with edit_course(workspace) as settings:
                 data = write_template(workspace)
@@ -596,7 +712,9 @@ def pedagogy_command(args):
     except OSError as error:
         report["error"] = message("pedagogy.access_error", detail=error)
 
-    if args.json:
+    if args.brief:
+        print(json.dumps(brief_plan(report), ensure_ascii=False, separators=(",", ":")))
+    elif args.json:
         print(json_bytes(report).decode("utf-8"), end="")
     elif report["error"]:
         print(localized(report["error"], args.lang), file=sys.stderr)
@@ -604,4 +722,7 @@ def pedagogy_command(args):
         print(localized(report["message"], args.lang))
     else:
         print(render_status(report, args.lang))
+    if not args.json and not args.brief and not report["error"]:
+        for warning in report.get("warnings", ()):
+            print(localized(warning, args.lang))
     return int(report["error"] is not None)

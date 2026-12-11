@@ -39,15 +39,9 @@
 4. **提问或变式**：用来检查学生是否真会了。
 5. **出处**：规则编号加视频片段；时间未复核时写「约在此处」。
 
-### 机器可读的风格声明
+### 可选的风格声明
 
-借 EduNUWA 的做法，在第 4 段后放一段 JSON 声明。它是给 Max 0.2 的 style-test 审查员用的：拿教案逐项对照声明，检查实际写法是否一致。
-
-```json
-{"concept_entry": "problem-first (N1)", "intuition": "numbers-before-names (N2)",
- "prediction_pause": "before-reveal (N6)", "exam_method": "signal-then-steps (I1, S1)",
- "pitfalls": "wrong-why-right, 2-4 per unit (P1)", "reference_figure": "kept-on-side (L3)"}
-```
+在第 4 段结束处放一个 `max-behaviours` JSON 围栏，列出 2 至 5 条可观察动作，每条写 `id` 和 `criterion`。原始讲法仍可只用七段正文和已有的来源声明。试讲前先定标准，评审员只看匿名答卷。具体格式见[讲法对照](style-test.md)和[原创示例](../../examples/style-test/style_candidate.md)。
 
 ## 示例：从风格库直接填出来的两条讲法
 

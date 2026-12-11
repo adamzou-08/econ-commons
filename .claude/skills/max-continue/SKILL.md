@@ -5,7 +5,7 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 # 继续 Max：出包和课后回流
 
-遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --json`，一次只问一件事，讲人话，命令由你运行。出包循环的每一步也按 `max-start` 的顺序做：贴出 `next --card` 的卡片 → 马上用可点的选项提问 → 按回答执行。
+遵守 `max-start` 的全程规则：每一步前运行 `python3 -m tutormax next --brief --lang zh`（英文用 `--lang en`，已选课程就带上课程路径），一次只问一件事，讲人话，命令由你运行。出包循环的每一步也按 `max-start` 的顺序做：原样贴出同次结果中的 `card` → 马上用可点的选项提问 → 按回答执行。
 
 ## 0 先看现在在哪
 
@@ -24,7 +24,7 @@ description: 学习者说「继续」「Continue」「出一个包」「讲一�
 
 ## 2 定范围（`pack_scope`）
 
-1. 读 syllabus 或考纲的对应小节、这一包的 slides，再看 `next --json` 的 `review_first`（学习档案算出的薄弱点）和 `deferred_candidates`（上一包暂缓的范围项）。
+1. 读 syllabus 或考纲的对应小节、这一包的 slides，再看 `next --brief` 的 `review_first`（学习档案算出的薄弱点）和 `deferred_candidates`（上一包暂缓的范围项）。
 2. 给 2–3 个范围选项，每个一行，写清学什么、大概多长时间、为什么建议它。**一包最多 4 个目标**：内容多时按下面「确认一次拆分，连着做完」来。`review_first` 不为空时，至少一个选项要先复习这些点，并说出原因。把相关的 `deferred_candidates` 也提给他，等他选了才加入目标。最后一项留给「我自己写」。**由他决定**。
 3. 按选定的范围列目标，编号，每条一句话，注明出处页码或小节，写进这一包 `scope.json` 的 `targets`（每条 `id`、`label`、`refs`）。
    - syllabus 和 slides 都登记了时，每条目标的 `refs` 两类都要写。

@@ -367,7 +367,7 @@ def pack_label(pack, scope):
 
 def new_pack(home, language=None, label=None):
     from .doctor import diagnose
-    from .pedagogy import effective_style
+    from .pedagogy import pack_style
 
     ok = diagnose(ROOT, Path.cwd())["ok"]
     if not ok or not local_path(home, "course.json").exists():
@@ -387,7 +387,7 @@ def new_pack(home, language=None, label=None):
         ids = pack_ids(home)
         number = int(ids[-1]) + 1 if ids else 1
         path = home / "packs" / f"{number:02d}"
-        style = effective_style(home, data)
+        style = pack_style(home, data)
         scope = dict(schema=1, language=language, label=label, targets=[], confirmed=False, sources=[],
                      pedagogy_version=digest(style))
         files = {**dict.fromkeys(DOCUMENTS, b""), "scope.json": json_bytes(scope), "TEACHING_SKILL.md": style}

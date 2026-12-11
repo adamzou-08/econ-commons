@@ -1,4 +1,5 @@
 """Derive the setup wizard and current lesson pack from files on each call."""
+import json
 import shlex
 import sys
 from pathlib import Path
@@ -11,7 +12,7 @@ from .course import (
 from .doctor import diagnose
 from .learner import suggestion_line, teach_summary
 from .packs import catalogue
-from .pedagogy import pedagogy_summary
+from .pedagogy import pedagogy_summary, style_changed
 from .portable import json_bytes, local_path
 from .progress import current_export, has_export, review_issues, scope_changes
 from .settings import read_preferences
@@ -374,9 +375,8 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
                   text('guide.i_ll_check_the_scope_again'),
                   missing=[words(scope_error, scope_error)], commands=[cmd("next")])
     result = lesson_step(selected, raw, scope, at, cmd, next_number)
-    version = (data.get("pedagogy_confirmed") or {}).get("sha256")
-    if (version and scope.get("pedagogy_version") and scope["pedagogy_version"] != version
-            and selected.path.name == ids[-1] and not has_export(selected.path)):
+    if (selected.path.name == ids[-1] and not has_export(selected.path)
+            and style_changed(home, data, scope.get("pedagogy_version"))):
         # Keep this opt-in action out of commands the agent can run as the next step.
         result["style_update"] = dict(prompt=text("guide.offer_pack_style"), command=cmd("refresh-style"))
     return result
@@ -436,9 +436,36 @@ def render(result, languages):
     return "\n".join([*output, progress])
 
 
-def next_command(root, workspace, as_json, lang, pack_id=None, *, card=False):
+def brief_step(result, lang):
+    """Project the same state and step card once, preserving decisions and blockers."""
+    from .card import render_card
+
+    step = result["current"]["id"]
+    keys = {"schema", "current", "workspace", "workspaces", "course", "pack_id", "label", "commands", "changed",
+            "review_first", "preferences", "deferred_candidates", "feedback", "style_update", "pack"}
+    if step == "course":
+        keys.add("packs")
+    if step in ("style", "tools", "materials", "pack_new", "pack_scope", "pack_lesson"):
+        keys.update(("route", "cadence", "tools", "pedagogy"))
+    if step in ("pack_new", "pack_teach"):
+        keys.add("setup")
+    row = {k: v for k, v in result.items() if k in keys and v is not None}
+    row["missing"] = [message[lang] for message in result["missing"]]
+    row["card"] = render_card(result, lang)
+    if result.get("deferred"):
+        row["deferred"] = result["deferred"]["items"]
+    if result.get("learning"):
+        row["learning"] = {"next": result["learning"]["next"]}
+    if result["current"]["sub"] == "request_reviews":
+        row["commands"] = [cmd + " --brief" for cmd in row["commands"]]
+    return row
+
+
+def next_command(root, workspace, as_json, lang, pack_id=None, *, card=False, brief=False):
     result = next_step(root, Path.cwd(), workspace, pack_id=pack_id)
-    if as_json:
+    if brief:
+        print(json.dumps(brief_step(result, lang or "zh"), ensure_ascii=False, separators=(",", ":")))
+    elif as_json:
         print(json_bytes(result).decode("utf-8"), end="")
     elif card:
         from .card import render_card

@@ -18,7 +18,7 @@ from .pack import pack
 from .pedagogy import message, pedagogy_command, refresh_style
 from .portable import local_path
 from .migrate import legacy_pack, migrate
-from .review import ROLES, request_output, verify
+from .review import ROLES, request_output, save_review, verify
 from .settings import add_note, require_recording, set_setting, show_settings
 from .sync import ROOT, sync_command
 from .tools import animate_command, sym_check_command, tools_command
@@ -123,6 +123,7 @@ def main():
     guide.add_argument("workspace", type=Path, nargs="?")
     guide_format = guide.add_mutually_exclusive_group()
     guide_format.add_argument("--json", action="store_true")
+    guide_format.add_argument("--brief", action="store_true", help=help_text("guide.brief"))
     guide_format.add_argument("--card", action="store_true", help=help_text("card.help"))
     guide.add_argument("--lang", choices=LANGS)
     record = sub.add_parser("record", help="记录一次学习观察 / Record a learning event")
@@ -168,6 +169,25 @@ def main():
     tracing.add_argument("--as-of", metavar="YYYY-MM-DD", help="按这一天计算（默认今天） / Compute as of this date (default today)")
     tracing.add_argument("--json", action="store_true")
     tracing.add_argument("--lang", choices=("zh", "en"))
+    comparison = sub.add_parser("style-test", help=help_text("style.help"))
+    stages = comparison.add_subparsers(dest="operation", required=True)
+    stages.add_parser("demo", help=help_text("style.help_demo"))
+    experiment = stages.add_parser("request", help=help_text("style.help_request"))
+    criteria = stages.add_parser("criteria", help=help_text("style.help_criteria"))
+    for command in (criteria, experiment):
+        command.add_argument("workspace", type=Path, metavar="COURSE")
+        command.add_argument("--draft", action="store_true", help=help_text("style.help_draft"))
+    experiment.add_argument("suite", type=Path, metavar="CASES.json")
+    for stage, key in (("status", "style.help_status"), ("answer", "style.help_answer"),
+                       ("review", "style.help_review"), ("report", "style.help_report"),
+                       ("reveal", "style.help_reveal")):
+        command = stages.add_parser(stage, help=help_text(key))
+        command.add_argument("run", type=Path, metavar="RUN")
+        if stage in ("answer", "report"):
+            command.add_argument("file", type=Path, metavar="FILE.json")
+    for command in stages.choices.values():
+        command.add_argument("--json", action="store_true")
+        command.add_argument("--lang", choices=LANGS)
     pedagogy = sub.add_parser("pedagogy", help=message("pedagogy.help"))
     pedagogy.add_argument("workspace", type=Path, metavar="WS")
     pedagogy_action = pedagogy.add_mutually_exclusive_group(required=True)
@@ -179,7 +199,9 @@ def main():
     pedagogy_action.add_argument("--portable", action="store_true", help=message("pedagogy.help_portable"))
     pedagogy_action.add_argument("operation", choices=("import", "edit"), nargs="?", help=message("pedagogy.help_draft"))
     pedagogy.add_argument("file", type=Path, nargs="?", metavar="FILE")
-    pedagogy.add_argument("--json", action="store_true", help="输出 JSON / Print JSON")
+    pedagogy_format = pedagogy.add_mutually_exclusive_group()
+    pedagogy_format.add_argument("--json", action="store_true", help="输出 JSON / Print JSON")
+    pedagogy_format.add_argument("--brief", action="store_true", help=message("pedagogy.help_brief"))
     pedagogy.add_argument("--lang", choices=("zh", "en"), help="文字输出语言 / Language for text output")
     confirm = sub.add_parser("confirm-scope", help="保存已同意的学习范围 / Save the agreed scope")
     confirm.add_argument("workspace", type=Path)
@@ -188,11 +210,17 @@ def main():
         cmd.add_argument("workspace", type=Path)
         if name == "request":
             cmd.add_argument("role", choices=ROLES)
+            cmd.add_argument("--brief", action="store_true", help=help_text("review.brief"))
             output = cmd.add_mutually_exclusive_group()
             output.add_argument("--codex-command", dest="output_format", action="store_const", const="codex-command",
                                 help="print an independent Codex review command for bash / zsh or Git Bash")
             output.add_argument("--codex-prompt", dest="output_format", action="store_const", const="codex-prompt",
                                 help=argparse.SUPPRESS)
+    store = sub.add_parser("save-review", help=help_text("review.save_help"))
+    store.add_argument("workspace", type=Path)
+    store.add_argument("role", choices=ROLES)
+    store.add_argument("file", type=Path, metavar="REPLY.json")
+    store.add_argument("--pack", required=True, metavar="NN")
     backup = sub.add_parser("backup", help="创建或列出备份 / Create or list backups")
     backup.add_argument("workspace", type=Path, nargs="?", help="工作区目录 / Workspace directory")
     backup.add_argument("--to", type=Path, metavar="DIR", help="备份目录 / Backup directory")
@@ -258,7 +286,7 @@ def main():
                 folder = select_pack(folder, args.pack).path
             return animate_command(folder, args.scene_file, args.scene, args.quality)
         if args.action == "next":
-            return next_command(ROOT, args.workspace, args.json, args.lang, args.pack, card=args.card)
+            return next_command(ROOT, args.workspace, args.json, args.lang, args.pack, card=args.card, brief=args.brief)
         if args.action == "settings":
             if args.op == "show":
                 return show_settings(args.workspace, args.json, args.lang)
@@ -294,10 +322,17 @@ def main():
                 return ingest_command(args.workspace, args.labels, args.pack, args.json, args.lang)
         if args.action == "trace":
             return trace_command(args.workspace, args.as_of, args.json, args.lang)
+        if args.action == "save-review":
+            save_review(args.workspace, args.pack, args.role, args.file)
+            print(message("review.saved", role=args.role))
+            return 0
         if args.action == "refresh-style":
             version = refresh_style(args.workspace, args.pack)
-            print(message("pedagogy.refresh_saved", version=version))
+            print(message("pedagogy.refresh_saved", version=version[:8]))
             return 0
+        if args.action == "style-test":
+            from .style_test import style_command
+            return style_command(args)
         if args.action == "pedagogy":
             return pedagogy_command(args)
         if args.action == "confirm-scope":
@@ -323,7 +358,7 @@ def main():
             demo(args.workspace)
             print(f"示例课程已建好，审查待完成 / Demo course created with reviews pending · {args.workspace}")
         elif args.action == "request":
-            print(request_output(selected, args.role, args.output_format), end="")
+            print(request_output(selected, args.role, args.output_format, brief=args.brief), end="")
         elif args.action == "check":
             stray_exports(selected.path)
             bundle = lesson(selected)

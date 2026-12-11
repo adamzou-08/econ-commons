@@ -87,7 +87,8 @@ class ReviewDepthTest(TemporaryTestCase):
             data.update(unit_digests=fresh["unit_digests"], fingerprints=fresh["fingerprints"])
             save(self.pack / "reviews" / f"{role}.json", data)
         teacher = self.pack / "TEACHER.md"
-        teacher.write_text(teacher.read_text(encoding="utf-8") + "\nOne more line in the last unit.\n", encoding="utf-8")
+        # Append without translating line endings in the unchanged first unit on Windows.
+        teacher.write_bytes(teacher.read_bytes() + b"\nOne more line in the last unit.\n")
         request = review_request(select_pack(self.ws), "step-check")
         self.assertEqual(request["changed_units"], ["U2"])
         self.assertEqual(request["previous_report"], "packs/01/reviews/step-check.json")

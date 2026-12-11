@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from .course import DOCUMENTS, demand, nonempty, select_pack, validate_ids
+from .course import DOCUMENTS, SHA256, SettingsError, course_lock, demand, nonempty, select_pack, validate_ids
 from .i18n import pair
-from .portable import digest, json_bytes, local_file
+from .portable import digest, json_bytes, local_file, local_path, read_submission, write_atomic
 from .workspace import EXCERPTS, HEADING, citations, lesson
 
 # Scope against the sources, maths, and whether a student can follow every step (a simulated student).
@@ -16,14 +16,18 @@ ROLES = ("coverage-check", "math-check", "step-check")
 
 def unit_digests(bundle):
     """One digest per U / Q section, so a re-review can focus on the sections that changed."""
-    found = {}
+    found, layout = {}, {}
     for file in DOCUMENTS:
         text = bundle["contents"][file].decode("utf-8")
         marks = list(HEADING.finditer(text))
+        start = marks[0].start() if marks else len(text)
+        layout[file] = [digest(text[:start].encode()), [mark.group(1) for mark in marks]]
         for i, mark in enumerate(marks):
             end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
             key = mark.group(1) + (" answer" if file == "ANSWERS.md" else "")
             found[key] = digest(text[mark.start():end].encode("utf-8"))
+    # Unnumbered introductions and section order can affect every unit.
+    found["@layout"] = digest(json_bytes(layout))
     return found
 
 
@@ -87,19 +91,77 @@ def changes_since_last_review(pack, role, bundle, digests):
     if inputs(previous["fingerprints"]) != inputs(bundle["fingerprints"]):
         return {}
     old = previous["unit_digests"]
-    changed = [key for key, value in digests.items() if old.get(key) != value]
+    if (old.keys() != digests.keys() or old.get("@layout") != digests["@layout"]
+            or not all(isinstance(v, str) and SHA256.fullmatch(v) for v in old.values())):
+        return {}
+    try:
+        if digest(json_bytes(previous["fingerprints"])) != previous["snapshot"]:
+            return {}
+        # A partial, failed or malformed report must not be reused as verified evidence.
+        reviewed(dict(bundle, snapshot=previous["snapshot"]), role, previous)
+    except (ValueError, RecursionError):
+        return {}
+    changed = [key for key, value in digests.items() if old[key] != value]
+    if not changed:
+        return {}
     folder = pack.path.relative_to(pack.home)
     return {"changed_units": changed, "previous_report": (folder / "reviews" / f"{role}.json").as_posix()}
 
 
-def request_output(workspace, role, output_format, pack_id=None):
+def brief_request(request):
+    """Keep every judgment and the snapshot ID. The local CLI supplies hash tables."""
+    lean = dict(request)
+    lean["report"] = {k: v for k, v in request["report"].items() if k not in ("fingerprints", "unit_digests")}
+    if lean["report"]["role"] == "step-check":
+        lean["documents"] = lean["documents"][:1]
+        for key in ("sources", "source_files", "excerpts", "course_file", "scope"):
+            lean.pop(key, None)
+    return lean
+
+
+def save_review(home, pack_id, role, source):
+    """Bind the unedited reviewer judgments to the exact lesson they reviewed."""
+    data = read_submission(source, stream=sys.stdin.buffer if source == Path("-") else None, fenced=True)
+    with course_lock(home) as (_, course):
+        pack = select_pack(home, pack_id, data=course)
+        bundle = lesson(pack)
+        reviewer = data.get("reviewer_session")
+        if (data.get("role") != role or data.get("snapshot") != bundle["snapshot"]
+                or data.get("verdict") not in ("pass", "blocked", "pending")
+                or not isinstance(data.get("unresolved"), list) or not isinstance(data.get("items"), list)
+                or not nonempty(reviewer) or reviewer.strip().casefold() == course["author_session"].strip().casefold()):
+            raise SettingsError("review.invalid")
+        if data["verdict"] == "pass":
+            reviewed(bundle, role, data)
+        metadata = dict(fingerprints=bundle["fingerprints"], unit_digests=unit_digests(bundle))
+        if any(name in data and data[name] != value for name, value in metadata.items()):
+            raise SettingsError("review.invalid")
+        for other in ROLES:
+            if other == role:
+                continue
+            try:
+                existing = json.loads(review_path(pack.path, other).read_bytes())
+            except (OSError, ValueError, RecursionError):
+                continue
+            if (isinstance(existing, dict) and existing.get("snapshot") == bundle["snapshot"]
+                    and nonempty(existing.get("reviewer_session"))
+                    and existing["reviewer_session"].strip().casefold() == reviewer.strip().casefold()):
+                raise SettingsError("review.independent")
+        path = local_path(pack.path, f"reviews/{role}.json")
+        write_atomic(path, json_bytes(dict(data, **metadata)))
+
+
+def request_output(workspace, role, output_format, pack_id=None, *, brief=False):
     pack = select_pack(workspace, pack_id)
     request = review_request(pack, role)
     if output_format == "codex-command":
         prompt = shlex.join([Path(sys.executable).as_posix(), "-X", "utf8", "-m", "tutormax", "request", "--codex-prompt",
-                             "--pack", pack.path.name, "--", str(pack.home), role])
+                             *(["--brief"] if brief else []), "--pack", pack.path.name, "--", str(pack.home), role])
         return prompt + " | codex exec -s read-only --ephemeral -c model_reasoning_effort=\"medium\" -\n"
-    data = json_bytes(request).decode("utf-8")
+    if brief:
+        data = json.dumps(brief_request(request), ensure_ascii=False, separators=(",", ":")) + "\n"
+    else:
+        data = json_bytes(request).decode("utf-8")
     if output_format == "codex-prompt":
         return (f"Act as the independent {role} reviewer. Read tutormax/agents/{role}.md for your role. "
                 f"Use {role}-{uuid4().hex} for reviewer_session. "
@@ -158,7 +220,8 @@ def reviewed(bundle, role, data):
         accounted = set(bundle["targets"]) | deferred_ids
         used = set()
         for entry in inventory:
-            demand(isinstance(entry, dict) and nonempty(entry.get("requirement")) and entry.get("covered_by") in accounted,
+            demand(isinstance(entry, dict) and nonempty(entry.get("requirement"))
+                   and nonempty(entry.get("covered_by")) and entry["covered_by"] in accounted,
                    "coverage-check: tie each inventoried case to a target or a deferral; list the rest in unresolved")
             citations([{"source": entry.get("source"), "at": entry.get("at")}], bundle["sources"], "inventory")
             used.add(entry["covered_by"])

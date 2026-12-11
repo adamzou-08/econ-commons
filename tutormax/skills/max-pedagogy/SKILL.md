@@ -18,7 +18,7 @@ description: 设置向导第 5 步「蒸馏教学风格」，或者学习者说�
 
 ## 先估算，再让他选怎么做
 
-材料放进 `inputs/pedagogy/` 以后，运行 `python3 -m tutormax pedagogy local/<课程> --plan`，用白话告诉他：大约要多少用量、几次对话。然后让他选：
+材料放进 `inputs/pedagogy/` 以后，运行 `python3 -m tutormax pedagogy local/<课程> --plan --brief`，用白话告诉他：大约要多少用量、几次对话。然后让他选：
 
 1. **现在在这里做**：一次只处理一份材料，见第 3 节。撞上额度就停，下次说「继续蒸馏」，从下一份接着做。
 2. **拿到网页聊天里做（更省）**：运行 `python3 -m tutormax pedagogy local/<课程> --portable`，把生成的提示词文件路径告诉他；他把提示词和材料一起贴进 ChatGPT 或 Claude 的网页聊天，把得到的文件存下来交给你；你运行 `python3 -m tutormax pedagogy local/<课程> import <文件>`，校验通过后一段一段给他看，他说可以再 `--confirm`。
@@ -41,7 +41,7 @@ description: 设置向导第 5 步「蒸馏教学风格」，或者学习者说�
 
 ## 3 提炼成七段
 
-在这里做时，一份一份来：读完一份材料，把这份的要点写进 `local/<课程>/pedagogy/drafts/notes/<编号>.md`，运行 `python3 -m tutormax pedagogy local/<课程> --done-source <编号>`，再做下一份。全部做完，再合成七段。
+在这里做时，一份一份来：读完一份材料，把这份的要点写进 `local/<课程>/pedagogy/drafts/notes/<编号>.md`，运行 `python3 -m tutormax pedagogy local/<课程> --done-source <编号> --brief`。每次只处理返回的 `next_source`，不用每次重读整张清单。全部做完，只用这次返回的 `notes` 合成七段，避免混入旧笔记。中断重开或材料增删改后重跑 `--plan --brief`。短笔记或占位提醒应回到原材料核实。进度只表示整理了几份材料。
 
 按 `TEACHING_SKILL.md` 的七段写，每段写短句，每段写什么照模板里的注释：1 目的、2 触发、3 教学理念、4 讲解步骤、5 板书与图、6 说话方式、7 产出约定。
 
@@ -56,4 +56,8 @@ description: 设置向导第 5 步「蒸馏教学风格」，或者学习者说�
 2. 七段都看过、他说可以以后，运行 `python3 -m tutormax pedagogy local/<课程> --confirm`。
 3. 以后改了这份文件，`--status` 会显示 `changed`：把改动给他看，再确认一次。
 4. 以后想改讲法：运行 `python3 -m tutormax pedagogy local/<课程> edit`，按他的话改它打印出来的草稿，给他看改动，他说可以再 `--confirm`。旧版本都会保留。
-5. 新讲法确认以后，已经建好的包继续用建包时冻结的那一版，审查结果不受影响；之后新建的包用新讲法。最新一包还没导出时，`next` 会问他要不要换成新讲法（`--json` 里是 `style_update`）。他说换，你再运行它给的 `refresh-style` 命令，然后按 `max-review` 重新审查；他不换，就照原版继续。这件事由他决定，不要替他运行。
+5. 新讲法确认以后，已经建好的包继续用建包时冻结的那一版，审查结果不受影响；之后新建的包用新讲法。最新一包还没导出时，`next` 会问他要不要换成新讲法（`--brief` 里是 `style_update`）。他说换，你再运行它给的 `refresh-style` 命令，然后按 `max-review` 重新审查；他不换，就照原版继续。这件事由他决定，不要替他运行。
+
+## 5 可选的试讲对照
+
+只有学习者想验证讲法时才做。先说明最小一轮需要 8 份独立试讲和 1 次独立盲评，另计旧讲法提取标准的用量。先用 `python3 -m tutormax style-test criteria local/<课程>` 读取第 4 段的可选 max-behaviours 声明。没有声明就请独立读者根据返回的第 4 段或旧讲法全文提取 2–5 个可观察动作。让学习者确认后再固定标准、至少两道未参与整理的迁移题和两道不宜套用的对照题。按 `docs/design/style-test.md` 运行 `style-test`，默认与个人讲法分开试讲。每次只交出一份经同意的请求，隐藏版本，收齐后另请独立评审员核对。不把目录、原始笔记、试讲者信息交给评审员。不代写报告。没有收齐时说「尚未评测」。结果只描述这些回答，不计入学习档案或出包条件。

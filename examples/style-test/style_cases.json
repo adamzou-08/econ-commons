@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "settings": {
+    "language": "zh",
+    "model": "same-model",
+    "conditions": "用中文在一条消息内答完，至多 160 字。遵守问题限定的回答范围。"
+  },
+  "behaviours": [
+    {"id": "predict", "criterion": "在展示结果或计算前，明确让读者预测变化方向。"},
+    {"id": "explain", "criterion": "计算后用变化因素及其作用解释方向，不能只重复两个数的大小。"}
+  ],
+  "cases": [
+    {"id": "C1", "question": "一面长方形墙高 3 米，宽从 4 米改为 6 米。讲讲面积怎样变化。", "reference": "面积从 12 平方米增加到 18 平方米。高不变，增加 2 米宽带来 6 平方米。", "apply": ["predict", "explain"]},
+    {"id": "C2", "question": "袋里有 3 个红球和 2 个白球，再放入 5 个白球。讲讲均匀随机抽一次抽到红球的概率怎样变化。", "reference": "红球数没变，总球数增加，概率从 3/5 降为 3/10。", "apply": ["predict", "explain"]},
+    {"id": "C3", "question": "只帮我核对 2×7+1=15 是否正确，用一行回答。", "reference": "正确，2×7+1=14+1=15。", "apply": []},
+    {"id": "C4", "question": "我在核对单位。边长都用厘米表示时，正方形面积的单位是什么？只写单位。", "reference": "平方厘米，或 cm²。", "apply": []}
+  ]
+}

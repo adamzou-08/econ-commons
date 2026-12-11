@@ -9,6 +9,8 @@ from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
+from .i18n import pair
+
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -16,6 +18,38 @@ def digest(data):
 
 def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
+
+
+def read_submission(path, limit=2 * 1024 * 1024, *, stream=None, fenced=False):
+    """Read one size-bounded, unambiguous UTF-8 schema-1 submission."""
+    def unique_fields(items):
+        data = dict(items)
+        if len(data) != len(items):
+            raise ValueError
+        return data
+
+    if stream is None:
+        with local_file(path.parent, path.name).open("rb") as source:
+            raw = source.read(limit + 1)
+    else:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(" / ".join(pair("input.large")))
+    try:
+        body = raw.decode("utf-8-sig").strip()
+        if fenced and body.startswith("```"):
+            lines = body.split("\n")
+            if len(lines) < 3 or lines[0].strip().lower() not in ("```", "```json") or lines[-1].strip() != "```":
+                raise ValueError
+            body = "\n".join(lines[1:-1])
+        data = json.loads(body, object_pairs_hook=unique_fields)
+        if not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1:
+            raise ValueError
+        # Also reject non-finite numbers and escaped unpaired surrogates.
+        json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        return data
+    except (ValueError, RecursionError) as error:
+        raise ValueError(" / ".join(pair("input.invalid"))) from error
 
 
 def is_link(info):
