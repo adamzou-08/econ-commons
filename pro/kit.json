@@ -61,7 +61,7 @@
           "zh": "抽样分布"
         },
         {
-          "en": "Central Limit Theorem",
+          "en": "Central limit theorem",
           "slug": "central-limit-theorem",
           "zh": "中心极限定理"
         },
@@ -133,7 +133,7 @@
           "zh": "Taylor 近似"
         },
         {
-          "en": "Gradient and directional derivatives",
+          "en": "Gradients and directional derivatives",
           "slug": "gradient",
           "zh": "梯度与方向导数"
         },
