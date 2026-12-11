@@ -143,7 +143,8 @@ def main():
     progress.add_argument("--lang", choices=("zh", "en"))
     stuff = sub.add_parser("materials", help="登记 inputs/ 里的资料 / Register files in inputs/")
     stuff.add_argument("workspace", type=Path, metavar="COURSE")
-    stuff.add_argument("op", nargs="?", choices=("add", "scan"), help="add：放进学生给的文件 / add the learner's files")
+    stuff.add_argument("op", nargs="?", choices=("add", "scan", "usage"), help=help_text("usage.help"))
+    stuff.add_argument("--pack", metavar="NN")
     stuff.add_argument("files", nargs="*", metavar="FILE")
     stuff.add_argument("--kind", choices=("auto", "syllabus", "slides", "reference"), default="auto")
     stuff.add_argument("--scan", action="store_true", help="扫描三个资料文件夹 / Scan the three folders")
@@ -312,6 +313,13 @@ def main():
         if args.action == "progress":
             return progress_command(selected, args.json, args.lang)
         if args.action == "materials":
+            if args.op == "usage":
+                from .usage import usage_command
+                if args.files or args.scan or args.kind != "auto":
+                    raise ValueError(help_text("usage.help"))
+                return usage_command(args.workspace, args.pack, args.json, args.lang)
+            if args.pack is not None:
+                raise ValueError(help_text("usage.help"))
             if args.op == "add":
                 if not args.files:
                     raise ValueError("请给出要放进去的文件。 / Give at least one file to add.")

@@ -9,7 +9,7 @@ from .portable import digest, json_bytes, local_path, write_atomic
 
 FOLDERS = {"syllabus": ("syllabus", "S"), "slides": ("slides", "L"), "references": ("reference", "R")}
 READABLE = {".pdf", ".ppt", ".pptx", ".key", ".doc", ".docx", ".md", ".txt", ".tex", ".html", ".htm", ".rtf",
-            ".png", ".jpg", ".jpeg", ".csv", ".xlsx", ".ipynb", ".epub", ".odt", ".odp"}
+            ".png", ".jpg", ".jpeg", ".csv", ".xlsx", ".ipynb", ".nb", ".epub", ".odt", ".odp"}
 README = {
     "syllabus": ("# syllabus · 课纲或考纲\n\n"
                  "放这门课的课纲（syllabus）或考试大纲（spec），至少一份。PDF、Word、网页另存的文件都可以。\n"
@@ -118,7 +118,16 @@ KIND_FOLDER = {"syllabus": "syllabus", "slides": "slides", "reference": "referen
 SLIDE_TYPES = {".ppt", ".pptx", ".key", ".odp"}
 SYLLABUS_WORDS = re.compile(r"syllabus|spec|outline|handbook|module|课纲|考纲|大纲", re.IGNORECASE)
 SLIDE_WORDS = re.compile(r"slide|lecture|week|课件", re.IGNORECASE)
+PRACTICE = re.compile(r"problem[\s_-]*sets?|tutorial[\s_-]*sheets?|work[\s_-]*sheets?|"
+                      r"(?<![A-Za-z0-9])(?:ps|ts)[\s_-]*\d+(?![A-Za-z])|习题|練習題|练习题", re.IGNORECASE)
 MAX_FILE = 200 * 1024 * 1024
+
+
+def purpose(source):
+    """A filename hint, never a new registered kind or an exam requirement."""
+    if source["kind"] == "reference" and PRACTICE.search(Path(source["file"]).stem):
+        return "practice"
+    return source["kind"]
 
 
 def refuse(message_key, **params):
@@ -127,6 +136,8 @@ def refuse(message_key, **params):
 
 def guess_kind(path):
     """Used only with --kind auto; the AI normally decides after reading the file."""
+    if PRACTICE.search(path.stem):
+        return "reference"
     if SYLLABUS_WORDS.search(path.name):
         return "syllabus"
     if path.suffix.lower() in SLIDE_TYPES or SLIDE_WORDS.search(path.name):
@@ -150,9 +161,9 @@ def add(home, files, kind="auto"):
         chosen = guess_kind(source) if kind == "auto" else kind
         folder = local_path(home, "inputs/" + KIND_FOLDER[chosen])
         folder.mkdir(parents=True, exist_ok=True)
-        target = folder / source.name
+        target = local_path(folder, source.name)
         if target.exists() and target.read_bytes() != data:
-            target = folder / f"{source.stem}-{digest(data)[:8]}{source.suffix}"
+            target = local_path(folder, f"{source.stem}-{digest(data)[:8]}{source.suffix}")
         if not target.exists():
             write_atomic(target, data)
         placed.append((source.name, chosen, target.relative_to(home / "inputs").as_posix()))

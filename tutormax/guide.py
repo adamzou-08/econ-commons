@@ -377,6 +377,8 @@ def next_step(root, cwd, workspace=None, running_in=None, pack_id=None):
                   text('guide.i_ll_check_the_scope_again'),
                   missing=[words(scope_error, scope_error)], commands=[cmd("next")])
     result = lesson_step(selected, raw, scope, at, cmd, next_number)
+    from .usage import source_plan
+    result["materials"] = source_plan(data["sources"], cmd("materials", "usage", "--json"))
     if (selected.path.name == ids[-1] and not has_export(selected.path)
             and style_changed(home, data, scope.get("pedagogy_version"))):
         # Keep this opt-in action out of commands the agent can run as the next step.
@@ -458,6 +460,9 @@ def brief_step(result, lang):
         row["deferred"] = result["deferred"]["items"]
     if result.get("learning"):
         row["learning"] = {"next": result["learning"]["next"]}
+    if result.get("materials"):
+        plan = result["materials"]
+        row["materials"] = dict(plan, action=plan["action"][lang])
     if result["current"]["sub"] == "request_reviews":
         row["commands"] = [cmd + " --brief" for cmd in row["commands"]]
     return row
