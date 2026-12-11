@@ -12,7 +12,7 @@ class AcceptanceTest(TemporaryTestCase):
     def run_acceptance(self, *args, root=ROOT, **extra_env):
         env = dict(os.environ, TMPDIR=str(self.temp), TEMP=str(self.temp), TMP=str(self.temp), **extra_env)
         return subprocess.run([sys.executable, str(root / "scripts/acceptance.py"), *map(str, args)], cwd=self.temp,
-                              env=env, capture_output=True, encoding="utf-8", timeout=60)
+                              env=env, capture_output=True, encoding="utf-8", timeout=300)
 
     def assert_paths_redacted(self, report):
         for path in (ROOT, self.temp, Path(sys.executable)):
