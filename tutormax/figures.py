@@ -133,6 +133,21 @@ def grid_page(page, lang):
     return page.replace(marker, "(pos ? tp(T.l3,w) : den ? " + rounded + " : " + empty + ")")
 
 
+def phase_text(page, details, lang):
+    """The spectral rate need not be the one-step Euclidean distance ratio."""
+    payload = re.search(r"^const P=(.*);$", page, re.MULTILINE)
+    require(payload)
+    labels = json.loads(payload.group(1))["T"]
+    for key, message in (("d_spiral_in", "figure.discrete_in"), ("d_spiral_out", "figure.discrete_out"),
+                         ("o_spiral_in", "figure.continuous_in"), ("o_spiral_out", "figure.continuous_out")):
+        original, label = labels[key], tr(lang, message)
+        # Only replace the rendered verdict. Keep eigenvalues, trajectories and all calculations intact.
+        pattern = re.escape(original).replace(re.escape("{r}"), r"\S+").replace(re.escape("{re}"), r"\S+")
+        details = [re.sub(pattern, label, line) for line in details]
+        page = page.replace(json.dumps(original, ensure_ascii=False), json.dumps(label, ensure_ascii=False))
+    return page, details
+
+
 def render(kind, unit, lang, params):
     require(kind in OPTIONS and UNIT.fullmatch(unit) and lang in ("zh", "en"))
     tool = renderer()
@@ -163,6 +178,9 @@ def render(kind, unit, lang, params):
     reading = lines[index + 1]
     details = [line[2:] for line in lines[index + 2:] if line.startswith("- ")]
     require(details and reading.startswith(("读图：", "Reading:")))
+    if kind == "phase":
+        page, details = phase_text(files["figure.html"].decode("utf-8"), details, lang)
+        files["figure.html"] = page.encode("utf-8")
     report = dict(schema=1, unit=unit, kind=kind, id=aid, lang=lang, params=params,
                   reading=reading, calculations=details, sha256={k: digest(v) for k, v in files.items()})
     files["readings.json"] = json_bytes(report)
@@ -216,6 +234,9 @@ def collect(pack, teacher, language, style):
         location = FOLDER.search(line)
         require(unit and UNIT.fullmatch(unit) and location and i + 1 < len(lines), "figure.ledger")
         folder, kind = location.groups()
+        intended = folder.split("/")[1].split("-")[0]
+        if intended != unit:
+            raise ValueError(" / ".join(pair("figure.wrong_unit", intended=intended, actual=unit)))
         require(marked == {tool.AID_IDS[kind]} and tool.AID_IDS[kind] in ledger.get(int(unit[1:]), ()), "figure.ledger")
         reading_file = local_file(pack.path, folder + "/readings.json")
         data = read_submission(reading_file)

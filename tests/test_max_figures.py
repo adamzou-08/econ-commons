@@ -79,6 +79,18 @@ class MaxFigureTest(TemporaryTestCase):
         self.insert("Choose study aids/notes for this activity.")
         self.assertFalse(lesson(self.home)["figures"])
 
+    def test_complex_modes_do_not_promise_a_constant_distance_ratio(self):
+        # From (1, 0), the first distance doubles even though both roots have modulus 0.5.
+        example = dict(A="0,-0.125;2,0", x0="1,0")
+        for lang, expected in (("zh", "距离"), ("en", "distance")):
+            row, assets = render("phase", "U1", lang, example)
+            self.assertIn("t=1 (0, 2)", row["reading"])
+            self.assertIn("|λ| = 0.5", row["calculations"][1])
+            self.assertIn(expected, row["calculations"][1])
+            self.assertIn(expected, assets["figure.html"].decode())
+            row, _ = render("phase", "U1", lang, dict(example, A="0.3,-0.125;2,0.3", mode="ode"))
+            self.assertIn(expected, row["calculations"][1])
+
     def test_cited_assets_only_deterministic_and_bound_to_manifest(self):
         row = self.generate("phase", PHASE)
         unused = self.generate("grid", GRID)
@@ -116,7 +128,7 @@ class MaxFigureTest(TemporaryTestCase):
                 lesson(self.home)
             self.assertEqual(cli("check", self.home).returncode, 1)
         self.teacher.write_text(self.original + "\n" + snippet, encoding="utf-8")
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "U1.*U2"):
             lesson(self.home)
         self.insert(snippet)
         (self.folder / row["folder"] / "figure.svg").unlink()
