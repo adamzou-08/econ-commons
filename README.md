@@ -14,7 +14,7 @@ Learn each week of class with your own AI tutor.
 | | 适合谁 | 从哪开始 | 状态 |
 | --- | --- | --- | --- |
 | **Lite** | 想马上开课、跟着每周进度走 | [每周学习包](https://github.com/adamzou-08/econ-commons-packs/releases/tag/lite) | ✅ 现在可用 |
-| **Pro** | 想用自己的 syllabus 和 slides 备课 | [前置资料包](https://github.com/adamzou-08/econ-commons-packs/releases/tag/pro-v1.2.0) | ✅ 1.2.0 |
+| **Pro** | 想用自己的 syllabus 和 slides 备课 | [前置资料包](https://github.com/adamzou-08/econ-commons-packs/releases/tag/pro-v1.2.1) | ✅ 1.2.1 |
 | **Max** | 别的课程，或想定制自己的讲法 | 就是这个仓库，发一句话给 AI 就能装好 | ✅ 0.2.0 |
 
 Lite 和 Pro 只需要 ChatGPT 或 Claude 账号，图文教程在[网站](https://claude.ai/artifact/RbKSUHmj2rBdfyfyPtrfAp)上。Max 需要电脑上的 Claude 桌面版（Code）或 Codex，不需要会编程。

@@ -65,6 +65,19 @@ class AidTest(unittest.TestCase):
         self.assertIn("λ = 0.5 ± 0.6i，|λ| = 0.781", out)
         self.assertIn("t=1 (2, 2.4) → t=2 (−0.44, 2.4)", out)
 
+    def test_phase_spiral_does_not_promise_a_constant_ratio(self):
+        # Both roots have modulus 0.5, yet the first step from (1, 0) doubles the distance.
+        for lang, rate, caveat in (("zh", "大约按 0.5^t 缩小", "单独一期可能变远"),
+                                   ("en", "roughly like 0.5^t", "a single period can take it farther away")):
+            _code, out, _files = run("phase", "--A", "0,-0.125;2,0", "--x0", "1,0", "--lang", lang)
+            self.assertIn("t=1 (0, 2)", out)
+            self.assertIn(rate, out)
+            self.assertIn(caveat, out)
+            self.assertNotIn("每期缩到", out)
+            self.assertNotIn("× each period", out)
+        _code, out, _files = run("phase", "--A=-0.1,-0.125;2,-0.1", "--x0", "1,0", "--mode", "ode")
+        self.assertIn("大约按 e^(−0.1t) 缩小，但中途可能暂时变远", out)
+
     def test_phase_differential(self):
         code, out, _files = run("phase", "--A=-1,0.5;0,-2", "--b", "1,2", "--x0", "2,3", "--mode", "ode", "--lang", "en")
         self.assertEqual(code, 0)
