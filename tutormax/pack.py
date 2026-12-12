@@ -26,9 +26,11 @@ def export(selected):
         label = bundle["targets"][item["id"]]["label"]
         lines.append(f"- {label} — {', '.join(item['units'] + item['questions'])}")
     members = dict(bundle["contents"])
+    members.update(bundle["figures"])
     members["COVERAGE.md"] = ("\n".join(lines) + "\n").encode()
     # Teaching in a ChatGPT / Claude chat: start prompt, report format, teaching style, media. Never inputs/ or learner/.
-    members.update(chat_files(selected.home, selected.path, bundle["scope"].get("language"), bundle["style_bytes"]))
+    members.update(chat_files(selected.home, selected.path, bundle["scope"].get("language"), bundle["style_bytes"],
+                              has_figures=bool(bundle["figures"])))
     members["manifest.json"] = json_bytes({"schema": 1, "snapshot": bundle["snapshot"], "basis": bundle["basis"],
                                           "sha256": {name: digest(data) for name, data in members.items()}})
     data = zip_bytes(members)

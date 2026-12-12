@@ -69,6 +69,9 @@ def review_request(workspace, role, pack_id=None):
     }
     if EXCERPTS in bundle["fingerprints"]:
         request["excerpts"] = (folder / EXCERPTS).as_posix()
+    if bundle.get("figures") and role != "step-check":
+        request["aid_readings"] = sorted((folder / path).as_posix() for path in bundle["fingerprints"]
+                                         if path.startswith("aids/") and path.endswith("/readings.json"))
     if role == "coverage-check":
         request["deferred"] = bundle["deferred"]
     request.update(changes_since_last_review(pack, role, bundle, digests))

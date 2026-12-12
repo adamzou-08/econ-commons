@@ -127,6 +127,8 @@ def has_export(workspace):
 
 
 def current_export(workspace, bundle):
+    assets = set(bundle.get("figures", {}))
     return any(manifest.get("basis") == bundle["basis"]
-               and all(manifest["sha256"][name] == bundle["fingerprints"][name] for name in DOCUMENTS)
+               and {k for k in manifest["sha256"] if k.startswith("aids/")} == assets
+               and all(manifest["sha256"].get(name) == bundle["fingerprints"][name] for name in assets.union(DOCUMENTS))
                for manifest in export_manifests(workspace, {bundle["snapshot"]}))

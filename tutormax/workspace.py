@@ -174,7 +174,11 @@ def lesson_documents(pack, scope, validated_inputs):
     style, style_bytes = lesson_style(pack, scope)
     if style is not None:
         fingerprints[style] = digest(style_bytes)
+    from .figures import collect
+    figures, figure_hashes = collect(pack, contents["TEACHER.md"].decode("utf-8"), scope["language"], style_bytes)
+    fingerprints.update(figure_hashes)
     return dict(scope=scope, course=pack.course, targets=targets, deferred=scope.get("deferred", []),
+                figures=figures,
                 sources=sources, primary=primaries, basis=basis,
                 contents=contents, anchors=anchors, fingerprints=fingerprints, snapshot=digest(json_bytes(fingerprints)),
                 style_path=style, style_bytes=style_bytes)

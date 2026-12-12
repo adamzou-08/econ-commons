@@ -250,6 +250,8 @@ def main():
     choice.add_argument("--none", action="store_true", help="记录不使用可选工具 / Save a choice to use no optional tools")
     tools.add_argument("--json", action="store_true", help="输出 JSON / Print JSON")
     tools.add_argument("--lang", choices=("zh", "en"), help="文字输出语言 / Language for text output")
+    from . import figures
+    figures.register(sub)
     sym_help = "用 SymPy 核对两个数学表达式 / Compare two mathematical expressions with SymPy"
     sym_check = sub.add_parser("sym-check", help=sym_help,
                                description="AI 讲题前和 math-check 审查员复算时，用 SymPy 核对代数结果。 / "
@@ -284,6 +286,8 @@ def main():
             return star_command(ROOT, args.yes)
         if args.action == "sym-check":
             return sym_check_command(args.expr_a, args.expr_b, args.json)
+        if args.action == "aid":
+            return figures.aid_command(args)
         if args.action == "animate":
             folder = args.workspace
             if args.pack is not None or local_path(folder, "course.json").exists():

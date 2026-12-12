@@ -123,9 +123,12 @@ def lesson_step(pack, raw, scope, at, cmd, next_number):
     try:
         bundle = lesson_documents(pack, scope, validated)
     except (ValueError, OSError) as error:
-        return at("pack_lesson", text('guide.give_me_a_moment_to_prepare'),
-                  text('guide.i_ll_write_the_lesson_exercises'),
-                  sub="write_lesson", missing=[lesson_issue(error)], commands=again)
+        result = at("pack_lesson", text('guide.give_me_a_moment_to_prepare'),
+                    text('guide.i_ll_write_the_lesson_exercises'),
+                    sub="write_lesson", missing=[lesson_issue(error)], commands=again)
+        from .figures import teaching_tools
+        result["teaching_tools"] = teaching_tools(scope["targets"], result.get("tools"))
+        return result
     issues = review_issues(pack.path, bundle)
     if issues:
         sub, stale_reports, changed, details = issues
@@ -456,6 +459,8 @@ def brief_step(result, lang):
     row = {k: v for k, v in result.items() if k in keys and v is not None}
     row["missing"] = [message[lang] for message in result["missing"]]
     row["card"] = render_card(result, lang)
+    if "teaching_tools" in result:
+        row["teaching_tools"] = {k: v[lang] if isinstance(v, dict) else v for k, v in result["teaching_tools"].items()}
     if result.get("deferred"):
         row["deferred"] = result["deferred"]["items"]
     if result.get("learning"):
